@@ -42,7 +42,7 @@ function toSyncBook(r: BookRow): SyncBook {
 }
 
 export async function sync(ctx: Ctx, userId: string): Promise<Response> {
-  const body = await readJson(ctx.request, 2_000_000);
+  const body = await readJson(ctx.request, 5_500_000);
   const since = body.since ?? 0;
   if (typeof since !== 'number' || !Number.isSafeInteger(since) || since < 0) throw badRequest('Invalid cursor.');
   const changes = syncChanges(body.changes, ctx.now, MAX_CHANGES);
@@ -79,7 +79,6 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
       // Number them after the user's last seq, and store them, in one transaction. The WHERE keeps a newer version that
       // arrived from another device between the read above and this write.
       await ctx.db.batch([
-        ...activityStatements(ctx, userId, winners, stored, { bulk, visible: !!user?.shelf_visible }),
         ctx.db.prepare(`UPDATE users SET seq = seq + ?3, stored_bytes = MAX(stored_bytes - ${sizeOfWritten}, 0) WHERE id = ?1`).bind(userId, written, rows.length),
         ctx.db
           .prepare(
@@ -95,6 +94,8 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
           )
           .bind(userId, rows.length, JSON.stringify(rows)),
         ctx.db.prepare(`UPDATE users SET stored_bytes = stored_bytes + ${sizeOfWritten} WHERE id = ?1`).bind(userId, written),
+        // After the books are written, so it only records news for the versions that were actually stored.
+        ...activityStatements(ctx, userId, winners, stored, { bulk, visible: !!user?.shelf_visible }),
       ]);
       if (!bulk && user?.shelf_visible && winners.some((c) => newsFor(c, stored.get(c.id))))
         notifyNews(ctx, userId, winners.filter((c) => newsFor(c, stored.get(c.id)) === 'added').length);

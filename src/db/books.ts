@@ -231,7 +231,7 @@ export async function clearLibrary(db: SQLiteDatabase): Promise<void> {
 
 /** Everything on this device is to be sent, e.g. when signing in to an account for the first time here. */
 export async function markAllUnsent(db: SQLiteDatabase): Promise<void> {
-  await db.runAsync('UPDATE books SET dirty = 1');
+  await db.runAsync("UPDATE books SET dirty = 1 WHERE source != 'sample'");
 }
 
 /** Clears away tombstones that have been sent, or all of them when there's no account to send them to. */

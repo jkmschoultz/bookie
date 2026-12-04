@@ -117,6 +117,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   // Set when the saved account state couldn't be read on launch: nothing is written over it until a restart.
   const savedUnreadable = useRef(false);
+  const connecting = useRef<Promise<void> | null>(null);
 
   const save = useCallback(async (patch: Partial<Saved>) => {
     if (savedUnreadable.current) return;
@@ -239,6 +240,30 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [db, save, runSync, refreshFriendBadge, link],
   );
 
+  const connect = useCallback(
+    (s: Saved): Promise<void> => {
+      connecting.current ??= (async () => {
+        try {
+          if (!(await apiAvailable())) {
+            setStatus('unavailable');
+            return;
+          }
+          const account = await refreshSession();
+          if (account) await signedIn(account);
+          else await signedOutHere();
+        } catch {
+          // Offline: carry on as whatever we were last time.
+          setOffline(true);
+          setStatus(s.account ? 'signedIn' : 'signedOut');
+        } finally {
+          connecting.current = null;
+        }
+      })();
+      return connecting.current;
+    },
+    [signedIn, signedOutHere],
+  );
+
   // On launch: is there an API here, and still a session?
   useEffect(() => {
     (async () => {
@@ -255,21 +280,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setSavedState(s);
       setSync((x) => ({ ...x, lastSyncedAt: s.lastSyncedAt }));
       if (!s.linkedUserId) await repo.purgeTombstones(db, true);
-      try {
-        if (!(await apiAvailable())) {
-          setStatus('unavailable');
-          return;
-        }
-        const account = await refreshSession();
-        if (account) await signedIn(account);
-        else await signedOutHere();
-      } catch {
-        // Offline: carry on as whatever we were last time.
-        setOffline(true);
-        setStatus(s.account ? 'signedIn' : 'signedOut');
-      }
+      await connect(s);
     })();
-  }, [db, signedIn, signedOutHere]);
+  }, [db, connect]);
 
   // Sync shortly after edits, and whenever the app comes back to the front or the browser comes back online.
   useEffect(() => {
@@ -280,20 +293,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (!now.current.saved.linkedUserId) timer = setTimeout(() => repo.purgeTombstones(db, true), EDIT_DELAY_MS);
       else timer = setTimeout(() => runSync(), EDIT_DELAY_MS);
     });
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+    const resume = () => {
+      if (now.current.status === 'unavailable' && !savedUnreadable.current) {
+        connect(now.current.saved);
+        return;
+      }
       runSync();
       if (now.current.status === 'signedIn') refreshFriendBadge();
+    };
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') resume();
     });
-    const online = () => runSync();
-    if (Platform.OS === 'web') window.addEventListener('online', online);
+    if (Platform.OS === 'web') window.addEventListener('online', resume);
     return () => {
       clearTimeout(timer);
       off();
       appState.remove();
-      if (Platform.OS === 'web') window.removeEventListener('online', online);
+      if (Platform.OS === 'web') window.removeEventListener('online', resume);
     };
-  }, [db, runSync, refreshFriendBadge]);
+  }, [db, runSync, refreshFriendBadge, connect]);
 
   const value = useMemo<Account>(() => {
     const begin = async (session: Session, newAccount = false): Promise<SignInResult> => {

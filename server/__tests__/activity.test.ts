@@ -1,4 +1,5 @@
 import type { SyncBook } from '../../shared/books';
+import { activityStatements } from '../routes/activity';
 import { change, testApi } from './helpers';
 
 /** Ann and Bob, friends; Bob's shelf changes and Ann sees the news. */
@@ -297,5 +298,18 @@ describe('recently active', () => {
     expect(Object.keys(friend).sort()).toEqual(['activeRank', 'displayName', 'shelfVisible', 'since', 'unseen', 'userId', 'username']);
     await api.call('PATCH', '/api/account', { shelfVisible: false }, { token: cat.token });
     expect(await ranks()).toEqual({ bob: 1, cat: null, dan: null });
+  });
+
+  it('does not record activity if a concurrent sync already stored a newer version', async () => {
+    const { db, bob, news } = await friends();
+    const dune = change({ title: 'Dune', updatedAt: 1000 });
+    // Pretend another sync wrote a newer version (updatedAt = 2000) before our batch applied.
+    db.raw
+      .prepare('INSERT INTO books (user_id, id, data, private_data, updated_at, deleted_at, seq) VALUES (?, ?, ?, ?, ?, NULL, 1)')
+      .run(bob.id, dune.id, JSON.stringify({ title: 'Dune', status: 'owned' }), '{}', 2000);
+    const ctx = { db, now: 5000 } as never;
+    const stmts = activityStatements(ctx, bob.id, [dune], new Map(), { bulk: false, visible: true });
+    await db.batch(stmts);
+    expect((await news()).news).toEqual([]);
   });
 });
