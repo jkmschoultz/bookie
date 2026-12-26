@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { router, useIsFocused } from 'expo-router';
+import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,19 +15,15 @@ import { QuickActions } from '@/components/QuickActions';
 import { SettingsGlyph } from '@/components/SettingsGlyph';
 import { NoMatch, SortBar } from '@/components/SortBar';
 import { Bookcase } from '@/components/shelf/Bookcase';
-import { TOUR_STEPS, inBrowserTab } from '@/components/tourSteps';
+import { TOUR_STEPS, inPhoneBrowser } from '@/components/tourSteps';
 import { Colors, Fonts } from '@/constants/theme';
 import { PULL_OUT_MS, useBookFlight, type SpineRect } from '@/library/bookFlight';
 import { useLibrary } from '@/library/LibraryProvider';
 import {
   markOnboardingSeen,
-  markWhatsToComeSeen,
-  recordAppOpen,
   seenTourVersion,
-  shouldShowWhatsToCome,
   tourSteps,
   whatsNewMessage,
-  whatsToComeSeen,
 } from '@/library/onboarding';
 import { sampleBooks } from '@/library/sampleBooks';
 import { filterBooks } from '@/shelf/filter';
@@ -52,20 +48,12 @@ export default function BookshelfScreen() {
   const { friendBadge } = useAccount();
   const badge = friendBadge.requests + friendBadge.updated;
 
-  // Read once the checks below are done, so "What's to come" never opens over another screen or sheet.
-  const focused = useIsFocused();
-  const now = useRef({ focused, books: books.length });
-  useEffect(() => {
-    now.current = { focused, books: books.length };
-  }, [focused, books.length]);
-
   useEffect(() => {
     if (!loaded) return;
     SplashScreen.hideAsync();
     (async () => {
-      const opens = await recordAppOpen();
       const seen = await seenTourVersion();
-      const fresh = seen == null ? [] : tourSteps(TOUR_STEPS, seen, { web: inBrowserTab() });
+      const fresh = seen == null ? [] : tourSteps(TOUR_STEPS, seen, { phoneBrowser: inPhoneBrowser() });
       if (seen == null) router.push('/welcome');
       else if (fresh.length) {
         // Asked once per tour version, whichever way they answer.
@@ -75,11 +63,6 @@ export default function BookshelfScreen() {
           { text: 'Show me', onPress: () => router.push({ pathname: '/welcome', params: { since: String(seen) } }) },
         ]);
       }
-      const tourOffered = seen == null || fresh.length > 0;
-      if (!shouldShowWhatsToCome({ opens, books: now.current.books, seen: await whatsToComeSeen(), tourOffered }) || !now.current.focused) return;
-      // Shown once, however it's closed.
-      await markWhatsToComeSeen();
-      router.push('/whats-to-come');
     })();
   }, [loaded]);
 

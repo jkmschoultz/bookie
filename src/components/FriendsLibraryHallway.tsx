@@ -50,7 +50,7 @@ import type { Book } from '@/types';
  * real turn of the whole scene in 3-D, not a turn of the flat picture. At rest the camera transform does nothing.
  */
 
-/** The picture's width before it is scaled to the page, and its height in the What's to come box. */
+/** The picture's width before it is scaled to the page, and its height in the welcome tour's box. */
 const W = 340;
 const BOX_H = 330;
 /** Distance from the eye to the picture, in world units. */
@@ -69,7 +69,7 @@ const FIRST_CASE = -40;
 const BOOK_SCALE = 0.28;
 
 /**
- * The heights in the picture. In the What's to come box it's 330 high; full screen it's as tall as the screen at the same
+ * The heights in the picture. In the welcome tour's box it's 330 high; full screen it's as tall as the screen at the same
  * width, so the hallway is taller (a higher ceiling, taller bookcases with more shelves) and seen just the same.
  * Everything vertical is in proportion to the picture's height: the eye, floor, ceiling, bookcases and shelves.
  */
@@ -344,7 +344,7 @@ function friend(index: number, name: string, color: string, genres: string[]): H
   return { key: name, name, color, books };
 }
 
-/** The made-up friends in the What's to come preview. */
+/** The made-up friends in the welcome tour's preview. */
 const demoFriends = () => [
   friend(0, 'Maja', '#b66b4b', ['Literary Fiction', 'Classics', 'Poetry']),
   friend(1, 'Tom', '#557d83', ['Science Fiction']),
@@ -1056,7 +1056,7 @@ const Hallway = memo(function Hallway({ walk, cam, friends, chosen }: { walk: Sh
  * Walking down a library hallway, with a bookcase for each friend along both walls, each with an aisle sign with their
  * name and picture. Dragging up or down walks, and stops at the nearest bookcase.
  *
- * Without `friends` it's the What's to come preview: made-up friends, and a loop of swiping down to walk further in.
+ * Without `friends` it's the welcome tour's preview: made-up friends, and a loop of swiping down to walk further in.
  * With them it's the real Friends screen: it stays where you leave it, `onWalk` hears which bookcase is in front,
  * tapping a bookcase opens it, whichever it is (`onOpen`), and `walkTo` walks to a bookcase (each new `key` walks again). With `fill` it fills its
  * parent, edge to edge, and the hallway is as tall as the screen; otherwise it's a box the shape of the preview.

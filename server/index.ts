@@ -22,6 +22,7 @@ import {
   updateClub,
 } from './routes/clubs';
 import { acceptRequest, declineRequest, friendBooks, listFriends, removeFriend, requestFriend } from './routes/friends';
+import { likeIdea } from './routes/ideas';
 import { addOptions, addVerify, signInOptions, signInVerify, signUpOptions, signUpVerify } from './routes/passkeys';
 import { sync } from './routes/sync';
 
@@ -67,6 +68,7 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/friends\/([^/]+)\/books$/, signedIn(friendBooks)],
   ['GET', /^\/api\/friends\/([^/]+)\/activity$/, signedIn(friendActivity)],
   ['POST', /^\/api\/friends\/([^/]+)\/activity\/seen$/, signedIn(markActivitySeen)],
+  ['POST', /^\/api\/ideas\/([^/]+)\/like$/, likeIdea],
   ['GET', /^\/api\/clubs$/, signedIn(listClubs)],
   ['POST', /^\/api\/clubs$/, signedIn(createClub)],
   // What a link is for can be seen before signing up; joining needs an account. These come before /clubs/:id.

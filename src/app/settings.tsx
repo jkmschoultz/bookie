@@ -150,7 +150,7 @@ export default function SettingsScreen() {
         </Pressable>
         <Pressable style={styles.row} onPress={() => router.push('/whats-to-come')}>
           <Text style={styles.rowText}>What’s to come</Text>
-          <Text style={styles.rowHint}>A preview of ideas for later, and the friends’ library, which is here now.</Text>
+          <Text style={styles.rowHint}>Ideas for later. Say which you’d like.</Text>
         </Pressable>
       </View>
 
@@ -170,7 +170,8 @@ export default function SettingsScreen() {
         Restoring adds the books from a backup and skips any already on your shelves. Photos you took for covers aren’t included.
       </Text>
 
-      <View style={styles.spaced}>
+      <View style={[styles.spaced, { gap: 10 }]}>
+        <Text style={styles.hint}>Bookie is an early prototype. Things may change, and you may run into bugs. Do share anything that breaks or feels off.</Text>
         <SupportNote />
       </View>
     </ScrollView>
