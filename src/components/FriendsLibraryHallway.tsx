@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -27,7 +27,21 @@ import { Colors, Fonts, Wood } from '@/constants/theme';
 import { sampleBooks } from '@/library/sampleBooks';
 import { SHELF_CONTROLS } from '@/components/SortBar';
 import { ChristmasWindow, FarEndPresents, Garland, Wreath } from '@/components/HallwayChristmas';
-import { currentSeason, type Season } from '@/library/season';
+import { Balloons, NEW_YEAR_LIGHTS, NewYearWindow, YearSign } from '@/components/HallwayNewYear';
+import {
+  AutumnFarEnd,
+  AutumnWindow,
+  EasterFarEnd,
+  FlowerWreath,
+  GARLANDS,
+  HalloweenFarEnd,
+  SpringFarEnd,
+  SpringWindow,
+  SummerFarEnd,
+  SummerWindow,
+  WinterWindow,
+} from '@/components/HallwaySeasons';
+import { currentSeason, yearSeenIn, type Season } from '@/library/season';
 import { caseAt, caseBounds, type HallwayView } from '@/shelf/hallwayHit';
 import { hallwayShelves, type HallwaySpine } from '@/shelf/hallwayShelves';
 import { shelfMetrics, shelfZoom } from '@/shelf/zoom';
@@ -103,7 +117,7 @@ const BOX = geometry(BOX_H);
 const GeometryContext = createContext<Geometry>(BOX);
 const useGeometry = () => use(GeometryContext);
 
-/** The season the hallway is dressed for (see library/season), and whether its animations (snow) may run. */
+/** The season the hallway is dressed for (see library/season), and whether its animations (snow, leaves, fireworks) may run. */
 const SeasonContext = createContext<{ season: Season | null; playing: boolean }>({ season: null, playing: false });
 
 /** Walk between one stop and the next: from one bookcase to the next one along, on the other side. */
@@ -874,6 +888,7 @@ const Ceiling = memo(function Ceiling({ walk, cam, length }: { walk: SharedValue
 const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: SharedValue<number>; cam: SharedValue<Camera>; side: -1 | 1; length: number }) {
   const { FLOOR, CEILING, CASE_TOP } = useGeometry();
   const { season } = use(SeasonContext);
+  const dressing = season && DRESSINGS[season];
   const all = span(length);
   return (
     <Plane
@@ -890,7 +905,7 @@ const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: Sha
       />
       <View style={styles.wallRail} />
       {/* Above the bookcases, where the wall is bare, moving along with them. */}
-      {season === 'christmas' && <Garland length={all} top={(CASE_TOP - CEILING) * 0.32} walk={walk} />}
+      {dressing?.garland && <Garland length={all} top={(CASE_TOP - CEILING) * 0.32} walk={walk} {...dressing.garland} />}
       <LinearGradient
         colors={['rgba(8,5,2,0)', 'rgba(8,5,2,0.6)', 'rgba(8,5,2,0.95)']}
         locations={[fromNear(length, 0.05), fromNear(length, 0.4), fromNear(length, 0.9)]}
@@ -902,18 +917,47 @@ const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: Sha
   );
 });
 
-/** The far end of the hallway: a tall window with moonlight, or at Christmas a snowy night with a wreath and presents. */
+interface Dressing {
+  /** What's out of the window at the far end. */
+  Window: ComponentType<{ height: number; playing: boolean }>;
+  /** Over the window: a wreath, or the new year. */
+  Above?: ComponentType;
+  /** Standing at the foot of the far wall. */
+  FarEnd?: ComponentType;
+  /** Along the side walls; `{}` is Christmas's own. */
+  garland?: { lights?: string[]; green?: string; dot?: number };
+}
+
+const NewYearSign = () => {
+  const [year] = useState(() => yearSeenIn(new Date()));
+  return <YearSign year={year} />;
+};
+
+/** How the hallway is dressed for each season (see library/season). */
+const DRESSINGS: Record<Season, Dressing> = {
+  christmas: { Window: ChristmasWindow, Above: () => <Wreath size={44} />, FarEnd: FarEndPresents, garland: {} },
+  newyear: { Window: NewYearWindow, Above: NewYearSign, FarEnd: Balloons, garland: { lights: NEW_YEAR_LIGHTS, green: '#a9802f' } },
+  winter: { Window: WinterWindow },
+  spring: { Window: SpringWindow, FarEnd: SpringFarEnd, garland: GARLANDS.spring },
+  easter: { Window: SpringWindow, FarEnd: EasterFarEnd, garland: GARLANDS.spring },
+  summer: { Window: SummerWindow, FarEnd: SummerFarEnd, garland: GARLANDS.summer },
+  midsummer: { Window: (p) => <SummerWindow {...p} maypole />, Above: FlowerWreath, FarEnd: SummerFarEnd, garland: GARLANDS.summer },
+  autumn: { Window: AutumnWindow, FarEnd: AutumnFarEnd, garland: GARLANDS.autumn },
+  halloween: { Window: (p) => <AutumnWindow {...p} night />, FarEnd: HalloweenFarEnd, garland: GARLANDS.halloween },
+};
+
+/** The far end of the hallway: a tall window with whatever the season has out there, or plain moonlight. */
 const FarWall = memo(function FarWall({ walk, cam, length }: { walk: SharedValue<number>; cam: SharedValue<Camera>; length: number }) {
   const { FLOOR, CEILING } = useGeometry();
   const { season, playing } = use(SeasonContext);
   const height = FLOOR - CEILING;
-  const christmas = season === 'christmas';
+  const { Window, Above, FarEnd } = (season && DRESSINGS[season]) || ({} as Partial<Dressing>);
   return (
     <Facing walk={walk} cam={cam} x={0} y={(FLOOR + CEILING) / 2} z={-length} hideAfter={0} besides width={2 * HALF_WIDTH} height={height}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: FAR_WALL }]} />
       <View style={styles.window}>
-        {christmas ? (
-          <ChristmasWindow height={height * WINDOW_SHARE - 12} playing={playing} />
+        {Window ? (
+          <Window height={height * WINDOW_SHARE - 12} playing={playing} />
         ) : (
           <>
             <LinearGradient colors={['#2c3e5c', '#4d6a8c', '#22324a']} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
@@ -925,14 +969,12 @@ const FarWall = memo(function FarWall({ walk, cam, length }: { walk: SharedValue
         <View style={[styles.mullionH, { top: '70%' }]} />
       </View>
       <View style={styles.sill} />
-      {christmas && (
-        <>
-          <View style={[styles.wreath, { top: height * 0.105 - 22 }]}>
-            <Wreath size={44} />
-          </View>
-          <FarEndPresents />
-        </>
+      {Above && (
+        <View style={[styles.aboveWindow, { top: height * 0.105 - 22 }]}>
+          <Above />
+        </View>
       )}
+      {FarEnd && <FarEnd />}
     </Facing>
   );
 });
@@ -1100,7 +1142,7 @@ export function FriendsLibraryHallway({
   const focused = useIsFocused();
   // The whole time it's there when it fills the screen: it stays drawn under the shelf of a bookcase that's opened.
   usePageZoomOff(fill || (reached && current && focused));
-  // Dressed for the season it is when the hallway opens; snow only falls while it's on screen.
+  // Dressed for the season it is when the hallway opens; snow only falls, and fireworks only go off, while it's on screen.
   const [season] = useState(currentSeason);
   const seasonState = useMemo(() => ({ season, playing: reached && current && focused && !reducedMotion }), [season, reached, current, focused, reducedMotion]);
   // The hallway is drawn once its size is known and its page reached. In a box it keeps the preview's shape; filling
@@ -1535,7 +1577,7 @@ const styles = StyleSheet.create({
   moon: { position: 'absolute', top: 30, right: 22, width: 18, height: 18, borderRadius: 9, backgroundColor: '#f1e8c8' },
   mullionV: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 4, marginLeft: -2, backgroundColor: '#3a2817' },
   mullionH: { position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: '#3a2817' },
-  wreath: { position: 'absolute', left: HALF_WIDTH - 22 },
+  aboveWindow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   sill: { position: 'absolute', left: 110, right: 110, bottom: '34%', height: 8, backgroundColor: '#5a3c22' },
   cone: { position: 'absolute', top: CONE_TOP, height: 0, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   pool: { position: 'absolute', height: 24, borderRadius: 999 },
