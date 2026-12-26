@@ -24,6 +24,7 @@ import { PrimaryButton } from '@/components/account/Form';
 import { alert } from '@/components/alert';
 import { cachedIdeaShelf, getIdeaShelf, IDEA_SHELVES, type IdeaShelfInfo } from '@/services/ideas';
 import { FriendsLibraryHallway, type HallwayFriend } from '@/components/FriendsLibraryHallway';
+import { SearchGlyph } from '@/components/SearchGlyph';
 import { Sheet } from '@/components/Sheet';
 import { Colors, Fonts } from '@/constants/theme';
 import { usernameProblem } from '@shared/account';
@@ -467,16 +468,6 @@ function SortGlyph() {
   );
 }
 
-/** A magnifying glass: a ring and a handle. */
-function SearchGlyph() {
-  return (
-    <View style={styles.glyph} accessible={false}>
-      <View style={styles.glyphRing} />
-      <View style={styles.glyphHandle} />
-    </View>
-  );
-}
-
 /** What's in front, floating at the bottom of the hallway: whose bookcase it is, and what tapping does. */
 function FrontCaption({ title, line, bottom, onPress }: { title: string; line: string; bottom: number; onPress: () => void }) {
   return (
@@ -615,9 +606,6 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   clear: { paddingHorizontal: 14, paddingVertical: 8 },
   clearText: { color: Colors.textMuted, fontSize: 15 },
-  glyph: { width: 20, height: 20 },
-  glyphRing: { position: 'absolute', left: 1, top: 1, width: 13, height: 13, borderRadius: 7, borderWidth: 2.2, borderColor: Colors.text },
-  glyphHandle: { position: 'absolute', left: 12.5, top: 13.5, width: 7, height: 2.4, borderRadius: 1.2, backgroundColor: Colors.text, transform: [{ rotate: '45deg' }] },
   panel: { alignSelf: 'flex-end', width: '100%', maxWidth: 420, backgroundColor: 'rgba(26,18,12,0.92)', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: Colors.border },
   panelText: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
   strong: { color: Colors.text, fontWeight: '700' },

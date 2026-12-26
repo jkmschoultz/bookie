@@ -8,6 +8,7 @@ import { useUi } from '@/store/uiStore';
 import { STATUS_LABELS, type ReadStatus } from '@/types';
 
 import { Chip } from './Chip';
+import { SearchGlyph } from './SearchGlyph';
 
 const SORT_MODES = Object.keys(SORT_LABELS) as SortMode[];
 const STATUSES: ReadStatus[] = ['reading', 'read', 'owned', 'want', 'dnf'];
@@ -70,7 +71,9 @@ export function ShelfControls({ sortMode, onSortMode, modes = SORT_MODES, search
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sortRow} contentContainerStyle={styles.row} keyboardShouldPersistTaps="handled">
         {!searching && (
           <>
-            <Chip label="Search" onPress={() => setSearching(true)} />
+            <Pressable onPress={() => setSearching(true)} hitSlop={6} style={styles.searchButton} accessibilityRole="button" accessibilityLabel="Search this shelf">
+              <SearchGlyph />
+            </Pressable>
             <View style={styles.divider} />
           </>
         )}
@@ -125,6 +128,7 @@ const styles = StyleSheet.create({
   sortRow: { height: SORT_ROW, flexGrow: 0 },
   filterRow: { height: FILTER_ROW, flexGrow: 0 },
   row: { gap: 8, paddingHorizontal: 16, alignItems: 'center' },
+  searchButton: { width: SORT_ROW, height: SORT_ROW, borderRadius: SORT_ROW / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
   divider: { width: 1, height: 16, backgroundColor: Colors.border },
   searchRow: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
   input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingHorizontal: 14, paddingVertical: 9, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
