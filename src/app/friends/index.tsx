@@ -23,6 +23,7 @@ import { DEFAULT_FRIEND_SORT, FRIEND_SORTS, loadFriendSort, loadViewed, saveFrie
 import { PrimaryButton } from '@/components/account/Form';
 import { alert } from '@/components/alert';
 import { cachedIdeaShelf, getIdeaShelf, IDEA_SHELVES, type IdeaShelfInfo } from '@/services/ideas';
+import { FlameGlyph } from '@/components/FlameGlyph';
 import { FriendsLibraryHallway, type HallwayFriend } from '@/components/FriendsLibraryHallway';
 import { SearchGlyph } from '@/components/SearchGlyph';
 import { Sheet } from '@/components/Sheet';
@@ -178,7 +179,7 @@ export default function FriendsScreen() {
       IDEA_SHELVES.map((s) => ({
         key: `ideas:${s.id}`,
         name: s.sign,
-        initial: s.icon,
+        ...(s.icon === 'flame' ? { picture: <FlameGlyph /> } : { initial: s.icon }),
         color: s.color,
         books: ideaBooks[s.id],
         ideas: { label: `${s.title}. ${s.about}` },
