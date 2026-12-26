@@ -74,7 +74,7 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
     sign: 'Bestsellers',
     icon: '★',
     color: '#9a7428',
-    about: 'Number ones and yearly top tens, from Wikipedia',
+    about: 'Yearly bestsellers',
     fetch: bestsellers,
   },
   {
@@ -83,7 +83,7 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
     sign: 'Just out',
     icon: '✦',
     color: '#3f6f78',
-    about: 'Popular books from this year and last',
+    about: 'New books from this and last year',
     fetch: async (year) => ({ docs: await mostWanted(`first_publish_year:[${year - 1} TO ${year}] language:eng`), complete: true }),
   },
 ];
