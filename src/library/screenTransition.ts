@@ -1,14 +1,15 @@
 /** Screens that open as sheets over the app on phones; on web they rise from the bottom too. */
-const SHEETS = [/^\/settings$/, /^\/add$/, /^\/welcome$/, /^\/whats-to-come$/, /^\/book\//, /^\/friends\/[^/]+\/book\//];
+const SHEETS = [/^\/settings$/, /^\/add$/, /^\/welcome$/, /^\/whats-to-come$/, /^\/book\//, /^\/friends\/[^/]+\/book\//, /^\/ideas\/[^/]+\/book\//];
 
 export type Transition = 'forward' | 'back' | 'sheet-open' | 'sheet-close' | null;
 
-/** Whether `book` is the page of a book on the shelf at `shelf`: yours, or a friend's. */
-const ON_SHELF = (shelf: string, book: string) => (shelf === '/' && /^\/book\//.test(book)) || (/^\/friends\/[^/]+$/.test(shelf) && book.startsWith(`${shelf}/book/`));
+/** Whether `book` is the page of a book on the shelf at `shelf`: yours, a friend's, or one of reading ideas. */
+const ON_SHELF = (shelf: string, book: string) => (shelf === '/' && /^\/book\//.test(book)) || (/^\/(friends|ideas)\/[^/]+$/.test(shelf) && book.startsWith(`${shelf}/book/`));
 /** Between a shelf and a book's page the book itself flies (see BookFlight), so the screens stay still. */
 const BOOK_TRIP = (a: string, b: string) => ON_SHELF(a, b) || ON_SHELF(b, a);
-/** Between the Friends hallway and a friend's shelf the hallway turns to their bookcase and the shelf fades in over it. */
-const FRIEND_TRIP = (a: string, b: string) => (a === '/friends' && /^\/friends\/./.test(b)) || (b === '/friends' && /^\/friends\/./.test(a));
+/** Between the Friends hallway and a friend's shelf (or one of ideas) the hallway turns to that bookcase and the shelf fades in over it. */
+const IN_HALLWAY = /^\/(friends|ideas)\/./;
+const FRIEND_TRIP = (a: string, b: string) => (a === '/friends' && IN_HALLWAY.test(b)) || (b === '/friends' && IN_HALLWAY.test(a));
 const STILL = (a: string, b: string) => BOOK_TRIP(a, b) || FRIEND_TRIP(a, b);
 
 /**

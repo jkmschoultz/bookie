@@ -22,7 +22,9 @@ import {
 import { DEFAULT_FRIEND_SORT, FRIEND_SORTS, loadFriendSort, loadViewed, saveFriendSort, sortFriends, type FriendSort } from '@/account/friendSort';
 import { PrimaryButton } from '@/components/account/Form';
 import { alert } from '@/components/alert';
+import { cachedIdeaShelf, getIdeaShelf, IDEA_SHELVES, type IdeaShelfInfo } from '@/services/ideas';
 import { FriendsLibraryHallway, type HallwayFriend } from '@/components/FriendsLibraryHallway';
+import { SearchGlyph } from '@/components/SearchGlyph';
 import { Sheet } from '@/components/Sheet';
 import { Colors, Fonts } from '@/constants/theme';
 import { usernameProblem } from '@shared/account';
@@ -31,19 +33,26 @@ import type { Book } from '@/types';
 /** A friend's shelf, opened from the hallway: it fades in over the bookcase the hallway has turned to (see [id]). */
 const openShelf = (f: Friend) => router.push({ pathname: '/friends/[id]', params: { id: f.userId, name: friendName(f), from: 'hallway' } });
 
+const NO_BOOKS: Book[] = [];
 const NOT_VIEWED: Record<string, number> = {};
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/** One bookcase in the hallway: a friend, or a request (a "potential" bookcase). */
+const openIdeas = (s: IdeaShelfInfo) => router.push({ pathname: '/ideas/[shelf]', params: { shelf: s.id, from: 'hallway' } });
+
+/** A friend's bookcase, or a request's (a "potential" bookcase). */
 type Entry = { kind: 'friend'; friend: Friend } | { kind: 'incoming' | 'outgoing'; request: FriendRequest };
+
+/** Reading ideas have the first bookcases in the hallway; friends' come after them. */
+const IDEAS = IDEA_SHELVES.length;
 
 const entryName = (e: Entry) => friendName(e.kind === 'friend' ? e.friend : e.request);
 const entryUser = (e: Entry) => (e.kind === 'friend' ? e.friend : e.request);
 
 /**
- * Friends: the whole screen is a hallway, with a bookcase for each friend. Requests are "potential" bookcases (incoming
- * near the entrance, sent ones at the far end). A search button at the top walks to a friend, or sends a request to a
+ * Friends: the whole screen is a hallway, with a few bookcases of reading ideas by the entrance and then one for each
+ * friend. Requests are "potential" bookcases (incoming
+ * just after the ideas, sent ones at the far end). A search button at the top walks to a friend, or sends a request to a
  * username. Needs an account.
  */
 export default function FriendsScreen() {
@@ -107,8 +116,8 @@ export default function FriendsScreen() {
     setSort(next);
     saveFriendSort(next);
     loadViewed().then(setViewed);
-    // Back to the entrance, where the new order starts.
-    setWalkTo({ index: 0, key: Date.now() });
+    // Back to the first bookcase after the ideas, where the new order starts.
+    setWalkTo({ index: IDEAS, key: Date.now() });
   };
 
   // When shelves were last opened only matters to "Recently viewed"; otherwise it changing doesn't redraw the hallway.
@@ -118,7 +127,7 @@ export default function FriendsScreen() {
       lists
         ? [
             ...lists.incoming.map((request) => ({ kind: 'incoming' as const, request })),
-            // Requests keep their places, whatever the order: incoming at the entrance, sent ones at the far end.
+            // Requests keep their places, whatever the order: incoming before friends, sent ones at the far end.
             ...sortFriends(lists.friends, sort, { viewed: viewedForSort, sizes: Object.fromEntries(Object.entries(shelves).map(([id, books]) => [id, books.length])) }).map((friend) => ({
               kind: 'friend' as const,
               friend,
@@ -150,7 +159,33 @@ export default function FriendsScreen() {
     lists.outgoing.forEach((request) => add({ kind: 'outgoing', request }));
     return made;
   }, [lists, shelves]);
-  const hallway = useMemo<HallwayFriend[]>(() => entries.map((e) => bookcases.get(`${e.kind}:${entryUser(e).userId}`)!), [entries, bookcases]);
+
+  // The bookcases of ideas are there from the start, and get their books when those arrive, so nothing moves along. One
+  // that can't be loaded stays empty; opening it says why, and offers to try again.
+  const [ideaBooks, setIdeaBooks] = useState<Record<string, Book[]>>(() => Object.fromEntries(IDEA_SHELVES.map((s) => [s.id, cachedIdeaShelf(s.id)?.books ?? NO_BOOKS])));
+  const signedIn = status === 'signedIn';
+  useFocusEffect(
+    useCallback(() => {
+      if (!signedIn) return;
+      for (const { id } of IDEA_SHELVES)
+        getIdeaShelf(id)
+          .then(({ books }) => setIdeaBooks((now) => (now[id] === books ? now : { ...now, [id]: books })))
+          .catch(() => {});
+    }, [signedIn]),
+  );
+  const ideas = useMemo<HallwayFriend[]>(
+    () =>
+      IDEA_SHELVES.map((s) => ({
+        key: `ideas:${s.id}`,
+        name: s.sign,
+        initial: s.icon,
+        color: s.color,
+        books: ideaBooks[s.id],
+        ideas: { label: `${s.title}. ${s.about}` },
+      })),
+    [ideaBooks],
+  );
+  const hallway = useMemo<HallwayFriend[]>(() => [...ideas, ...entries.map((e) => bookcases.get(`${e.kind}:${entryUser(e).userId}`)!)], [ideas, entries, bookcases]);
 
   // Walk to someone once they're in the hallway.
   useEffect(() => {
@@ -159,13 +194,15 @@ export default function FriendsScreen() {
     const index = entries.findIndex((e) => entryUser(e).userId.toLowerCase() === who || entryUser(e).username.toLowerCase() === who);
     if (index < 0) return;
     walkToUser.current = null;
-    setWalkTo({ index, key: Date.now() });
+    setWalkTo({ index: index + IDEAS, key: Date.now() });
   }, [entries]);
 
-  const walk = useCallback((index: number) => setWalkTo({ index, key: Date.now() }), []);
+  /** Walk to a friend's (or request's) bookcase, by its place among `entries`. */
+  const walk = useCallback((index: number) => setWalkTo({ index: index + IDEAS, key: Date.now() }), []);
 
   const open = (index: number) => {
-    const e = entries[index];
+    if (index < IDEAS) return openIdeas(IDEA_SHELVES[index]);
+    const e = entries[index - IDEAS];
     if (!e) return;
     if (e.kind === 'friend') openShelf(e.friend);
     else setAnswering(e);
@@ -173,7 +210,8 @@ export default function FriendsScreen() {
 
   if (status !== 'signedIn' || !account) return <SignedOut status={status} />;
 
-  const inFront = entries[Math.min(front, entries.length - 1)];
+  const frontIndex = Math.min(front, hallway.length - 1);
+  const caption = frontIndex < IDEAS ? ideaCaption(IDEA_SHELVES[frontIndex]) : entryCaption(entries[frontIndex - IDEAS]);
 
   return (
     <View style={styles.screen}>
@@ -186,16 +224,15 @@ export default function FriendsScreen() {
         </View>
       )}
       {lists && !entries.length && (
-        <View style={styles.centre} pointerEvents="none">
+        <Animated.View style={[styles.underTop, { top: insets.top + 8 + BUTTON + 10 }, chromeStyle]} pointerEvents="none">
           <View style={styles.note}>
-            <Text style={styles.noteTitle}>No friends here yet</Text>
-            <Text style={styles.noteText}>Tap the search button above and type a friend’s username. Their bookcase appears here once they accept.</Text>
+            <Text style={styles.noteText}>No friends here yet. Tap the search button and type a friend’s username: their bookcase appears after these once they accept.</Text>
           </View>
-        </View>
+        </Animated.View>
       )}
 
       <Animated.View style={[StyleSheet.absoluteFill, styles.chrome, chromeStyle]} pointerEvents={moving ? 'none' : 'box-none'}>
-        {inFront && <FrontCaption entry={inFront} bottom={insets.bottom + 18} onPress={() => setOpenRequest({ index: Math.min(front, entries.length - 1), key: Date.now() })} />}
+        {lists && <FrontCaption {...caption} bottom={insets.bottom + 18} onPress={() => setOpenRequest({ index: frontIndex, key: Date.now() })} />}
 
         <TopBar
           inactive={moving}
@@ -431,29 +468,23 @@ function SortGlyph() {
   );
 }
 
-/** A magnifying glass: a ring and a handle. */
-function SearchGlyph() {
+/** What's in front, floating at the bottom of the hallway: whose bookcase it is, and what tapping does. */
+function FrontCaption({ title, line, bottom, onPress }: { title: string; line: string; bottom: number; onPress: () => void }) {
   return (
-    <View style={styles.glyph} accessible={false}>
-      <View style={styles.glyphRing} />
-      <View style={styles.glyphHandle} />
-    </View>
-  );
-}
-
-/** Who's in front, floating at the bottom of the hallway: their name, and what tapping does. */
-function FrontCaption({ entry, bottom, onPress }: { entry: Entry; bottom: number; onPress: () => void }) {
-  const name = entryName(entry);
-  const line = entry.kind === 'friend' ? friendLine(entry.friend) : entry.kind === 'incoming' ? 'Wants to be friends · tap to answer' : 'Request sent';
-  return (
-    <Pressable style={[styles.caption, { bottom }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${line}`}>
+    <Pressable style={[styles.caption, { bottom }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${line}`}>
       <Text style={styles.captionName} numberOfLines={1}>
-        {entry.kind === 'friend' ? `${name}’s shelf` : name}
+        {title}
       </Text>
-      <Text style={styles.captionLine}>{line}</Text>
+      <Text style={[styles.captionLine, styles.captionCentred]}>{line}</Text>
     </Pressable>
   );
 }
+
+const ideaCaption = (s: IdeaShelfInfo) => ({ title: s.title, line: s.about });
+const entryCaption = (e: Entry) => ({
+  title: e.kind === 'friend' ? `${entryName(e)}’s shelf` : entryName(e),
+  line: e.kind === 'friend' ? friendLine(e.friend) : e.kind === 'incoming' ? 'Wants to be friends · tap to answer' : 'Request sent',
+});
 
 function friendLine(f: Friend): string {
   if (!f.shelfVisible) return 'Keeps their shelf private';
@@ -575,9 +606,6 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingVertical: 8, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   clear: { paddingHorizontal: 14, paddingVertical: 8 },
   clearText: { color: Colors.textMuted, fontSize: 15 },
-  glyph: { width: 20, height: 20 },
-  glyphRing: { position: 'absolute', left: 1, top: 1, width: 13, height: 13, borderRadius: 7, borderWidth: 2.2, borderColor: Colors.text },
-  glyphHandle: { position: 'absolute', left: 12.5, top: 13.5, width: 7, height: 2.4, borderRadius: 1.2, backgroundColor: Colors.text, transform: [{ rotate: '45deg' }] },
   panel: { alignSelf: 'flex-end', width: '100%', maxWidth: 420, backgroundColor: 'rgba(26,18,12,0.92)', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: Colors.border },
   panelText: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
   strong: { color: Colors.text, fontWeight: '700' },
@@ -587,12 +615,14 @@ const styles = StyleSheet.create({
   matchFirst: { borderColor: Colors.accent, backgroundColor: 'rgba(217,164,65,0.15)' },
   matchText: { color: Colors.text, fontSize: 14, fontWeight: '600' },
   centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 28 },
+  underTop: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   note: { backgroundColor: GLASS, borderRadius: 16, padding: 18, gap: 8, maxWidth: 360, borderWidth: 1, borderColor: 'rgba(232,200,117,0.2)' },
   noteTitle: { color: Colors.text, fontSize: 20, fontFamily: Fonts.serif, fontWeight: '700' },
   noteText: { color: Colors.textMuted, fontSize: 15, lineHeight: 21 },
   caption: { position: 'absolute', alignSelf: 'center', maxWidth: '86%', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 9, borderRadius: 18, backgroundColor: GLASS, borderWidth: 1, borderColor: 'rgba(232,200,117,0.25)' },
   captionName: { color: Colors.text, fontSize: 16, fontFamily: Fonts.serif, fontWeight: '700' },
   captionLine: { color: Colors.textMuted, fontSize: 13, marginTop: 1 },
+  captionCentred: { textAlign: 'center' },
   sheetHead: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   sheetTitle: { color: Colors.text, fontSize: 18, fontFamily: Fonts.serif, fontWeight: '700' },
   sheetText: { color: Colors.textMuted, fontSize: 14, lineHeight: 19, marginTop: 2 },

@@ -24,6 +24,7 @@ import { useFocusEffect, useIsFocused } from 'expo-router';
 import { usePageState } from '@/components/PageState';
 import { Colors, Fonts, Wood } from '@/constants/theme';
 import { sampleBooks } from '@/library/sampleBooks';
+import { SHELF_CONTROLS } from '@/components/SortBar';
 import { ChristmasWindow, FarEndPresents, Garland, Wreath } from '@/components/HallwayChristmas';
 import { currentSeason, type Season } from '@/library/season';
 import { caseAt, caseBounds, type HallwayView } from '@/shelf/hallwayHit';
@@ -327,6 +328,8 @@ export interface HallwayFriend {
   /** News on their shelf you haven't seen: a dot on their sign. */
   news?: boolean;
   look?: ShelfLook;
+  /** A bookcase of reading ideas, not a friend's: its sign says what's on it. `label` describes it to screen readers. */
+  ideas?: { label: string };
 }
 
 /** Sample books for each friend: their favourite genres first, then the rest. Ids are negative and unused elsewhere. */
@@ -506,7 +509,7 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
               )}
             </View>
           </View>
-          <Text numberOfLines={1} style={styles.name}>
+          <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName]}>
             {f.name}
           </Text>
         </LinearGradient>
@@ -994,15 +997,15 @@ function SwipeHint({ clock, manual }: { clock: SharedValue<number>; manual: Shar
 }
 
 /**
- * The top of a friend's shelf screen (its header and its line of counts, without their words), fading in at the end
+ * The top of a friend's shelf screen (its header, line of counts and chips, without their words), fading in at the end
  * of the turn to a bookcase, so their shelf opens over it without a jump.
  */
-function ShelfTop({ cam, top }: { cam: SharedValue<Camera>; top: number }) {
+function ShelfTop({ cam, top, height }: { cam: SharedValue<Camera>; top: number; height: number }) {
   const style = useAnimatedStyle(() => ({ opacity: clamp((cam.value.t - 0.7) / 0.3, 0, 1) }));
   return (
     <Animated.View style={[styles.shelfTop, FADING, style]} pointerEvents="none">
       <View style={[styles.shelfHeader, { height: top + SHELF_HEADER }]} />
-      <View style={styles.shelfCounts} />
+      <View style={[styles.shelfCounts, { height }]} />
     </Animated.View>
   );
 }
@@ -1195,11 +1198,11 @@ export function FriendsLibraryHallway({
    * Where the camera ends up facing a bookcase: close enough that a shelf is as tall as on the friend's shelf screen,
    * so its books are the same size, centred on it, with its top shelf where that screen's first shelf starts.
    */
-  const faceTarget = (side: -1 | 1): TurnTarget => {
+  const faceTarget = (side: -1 | 1, f: HallwayFriend): TurnTarget => {
     const shelfRow = shelfMetrics(shelfZoom(windowWidth)).rowHeight;
     const distance = clamp((EYE * k * g.ROW_HEIGHT) / shelfRow, 50, FRONT_X + 60);
     // The first shelf with books on it (see CaseFront) goes where the shelf screen's first shelf is.
-    const firstShelf = (insets.top + SHELF_HEADER + SHELF_COUNT_LINE) / k;
+    const firstShelf = (insets.top + SHELF_HEADER + shelfTopOf(f)) / k;
     const rise = g.CASE_TOP + CROWN + eyeShelfOf(g) * g.ROW_HEIGHT - ((firstShelf - g.VY) * distance) / EYE;
     return { side, x: side * (FRONT_X - distance), y: rise, z: STAND + CASE_LENGTH / 2 };
   };
@@ -1221,7 +1224,7 @@ export function FriendsLibraryHallway({
     cancelAnimation(manualWalk);
     cancelAnimation(turn);
     turn.set(0);
-    turnTo.set(faceTarget(selected.side));
+    turnTo.set(faceTarget(selected.side, selected.friend));
     // Stand with the bookcase's near end just ahead: further away walks a little longer, and faster.
     const stand = EYE - STAND - selected.near;
     const walkMs = clamp(WALK_MS + Math.abs(stand - manualWalk.get()) * 0.2, WALK_MS, WALK_MS_MAX);
@@ -1383,14 +1386,14 @@ export function FriendsLibraryHallway({
             <Animated.View style={[styles.darkness, darkness]} />
           </View>
         )}
-        {fill && !demo && <ShelfTop cam={cam} top={insets.top} />}
+        {fill && !demo && <ShelfTop cam={cam} top={insets.top} height={shelfTopOf(list[chosen])} />}
         {targets.map(({ index, friend: f, style }) => (
           <Pressable
             key={f.key}
             style={[styles.target, style]}
             onPress={() => onOpen?.(index)}
             accessibilityRole="button"
-            accessibilityLabel={`${f.name}’s bookcase${f.request === 'incoming' ? ', friend request' : f.request ? ', request sent' : f.news ? ', new activity' : ''}`}
+            accessibilityLabel={f.ideas?.label ?? `${f.name}’s bookcase${f.request === 'incoming' ? ', friend request' : f.request ? ', request sent' : f.news ? ', new activity' : ''}`}
           />
         ))}
       </View>
@@ -1415,11 +1418,13 @@ const TURN_OVERLAP_MS = 90;
 const WALK_BACK_MS = 360;
 const DIM = 0.85;
 /**
- * Where a friend's shelf screen (friends/[id]) starts its first shelf, below its header and its line of counts, so the
+ * Where a friend's shelf screen (friends/[id]) starts its first shelf, below its header, line of counts and chips, so the
  * camera can line the bookcase up with it.
  */
 const SHELF_HEADER = Platform.select({ ios: 44, android: 56, default: 64 });
 const SHELF_COUNT_LINE = 32;
+/** With the search, sort and filter chips under the line of counts; shelves of ideas have no filters. */
+const shelfTopOf = (f?: HallwayFriend) => SHELF_COUNT_LINE + (f?.ideas ? SHELF_CONTROLS.sortOnly : SHELF_CONTROLS.filters);
 /** How far the floor, ceiling and side walls carry on past the picture, behind the eye. */
 const NEAR_Z = 2 * EYE;
 /** Signs fade out as they come past the picture towards you, between these depths; lamps overhead too. */
@@ -1485,7 +1490,7 @@ const styles = StyleSheet.create({
   oneSided: { backfaceVisibility: 'hidden' },
   shelfTop: { position: 'absolute', left: 0, right: 0, top: 0 },
   shelfHeader: { backgroundColor: Colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.border },
-  shelfCounts: { height: SHELF_COUNT_LINE, backgroundColor: Colors.background },
+  shelfCounts: { backgroundColor: Colors.background },
   backShadow: { position: 'absolute', left: 0, right: 0, height: 26 },
   shelfSurface: { position: 'absolute', left: VX - CASE_LENGTH / 2, width: CASE_LENGTH, height: CASE_DEPTH },
   endTrim: { position: 'absolute', left: 4, right: 4, top: CROWN, bottom: BASE, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)', borderRadius: 2 },
@@ -1499,6 +1504,8 @@ const styles = StyleSheet.create({
   initial: { color: 'rgba(255,245,228,0.95)', fontFamily: Fonts.serif, fontSize: 14, fontWeight: '700' },
   shoulders: { width: 19, height: 14, borderRadius: 10, marginTop: 2, backgroundColor: 'rgba(255,245,228,0.85)' },
   name: { color: Wood.brassText, fontFamily: Fonts.serif, fontSize: 13, fontWeight: '700' },
+  // "Bestsellers" has to fit on a sign made for first names.
+  ideasName: { fontSize: 8.5 },
   boards: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   board: { height: '100%', borderRightWidth: 1, borderRightColor: 'rgba(30,16,6,0.55)' },
   runner: { position: 'absolute', left: 116, right: 116, top: 0, bottom: 0, borderLeftWidth: 3, borderRightWidth: 3, borderColor: '#c99a4a' },

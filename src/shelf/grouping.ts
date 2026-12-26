@@ -137,6 +137,18 @@ function byPublished(books: Book[]): ShelfGroup[] {
     }));
 }
 
+/**
+ * Splits decades with too many books for one shelf into years, which combineRanges then puts together into shelves of
+ * about `target` width ("2020–2023", "2024"). Decades that fit stay as they are.
+ */
+export function splitFullDecades(groups: ShelfGroup[], target: number, widthOf: (group: ShelfGroup) => number): ShelfGroup[] {
+  return groups.flatMap((g) => {
+    if (kindOf(g) !== 'published' || !g.span || shelvesFor(widthOf(g), target) < 2) return [g];
+    // The decade's books are newest first already.
+    return [...bucket(g.books, (b) => String(b.publishedYear))].map(([year, books]) => ({ key: `published-year:${year}`, label: year, span: year, books }));
+  });
+}
+
 /** A shelf for one month ("2024-06"): labelled "June 2024", and spanning "Jun 2024" so neighbouring months can share a shelf. */
 function monthGroup(key: string, month: string, books: Book[]): ShelfGroup {
   const [y, m] = month.split('-').map(Number);
@@ -195,6 +207,12 @@ function byActivity(books: Book[]): ShelfGroup[] {
   return groups;
 }
 
+/** What a group is one of: a decade, a year, a letter… */
+const kindOf = (group: ShelfGroup) => group.key.split(':')[0];
+
+/** How many shelves of about `target` width this much is. */
+const shelvesFor = (width: number, target: number) => Math.max(1, Math.round(width / target));
+
 /** Split a run of combinable groups into `parts` consecutive pieces of as equal a width as possible. */
 function splitEvenly(run: ShelfGroup[], widths: number[], parts: number): ShelfGroup[][] {
   const ideal = widths.reduce((a, b) => a + b, 0) / parts;
@@ -237,12 +255,14 @@ export function combineRanges(groups: ShelfGroup[], target: number, widthOf: (gr
   const flush = () => {
     if (!run.length) return;
     const widths = run.map(widthOf);
-    const parts = Math.max(1, Math.round(widths.reduce((a, b) => a + b, 0) / target));
+    const parts = shelvesFor(widths.reduce((a, b) => a + b, 0), target);
     out.push(...splitEvenly(run, widths, parts).map(rangeGroup));
     run = [];
   };
   for (const group of groups) {
     if (group.span) {
+      // Years don't run on into decades.
+      if (run.length && kindOf(run[0]) !== kindOf(group)) flush();
       run.push(group);
     } else {
       flush();

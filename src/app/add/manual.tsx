@@ -150,15 +150,18 @@ export default function BookFormScreen() {
   const [findingCovers, setFindingCovers] = useState(() => !!(work || base.isbn13 || base.isbn10 || base.title));
   const [uploads, setUploads] = useState<string[]>([]);
   useEffect(() => {
-    const ctrl = new AbortController();
-    const lookup = { workKey: work, isbn: base.isbn13 ?? base.isbn10, title: base.title, author: base.authors[0] };
+    let left = false;
+    // A search result's ISBN is just one of its editions', so it says nothing about which cover you'd want.
+    const lookup = { workKey: work, isbn: work ? null : (base.isbn13 ?? base.isbn10), title: base.title, author: base.authors[0] };
     if (!lookup.workKey && !lookup.isbn && !lookup.title) return;
-    findCoverOptions(lookup, ctrl.signal).then((urls) => {
-      if (ctrl.signal.aborted) return;
+    findCoverOptions(lookup).then((urls) => {
+      if (left) return;
       setFound(urls);
       setFindingCovers(false);
     });
-    return () => ctrl.abort();
+    return () => {
+      left = true;
+    };
     // Only when the screen opens: typing a new title shouldn't refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

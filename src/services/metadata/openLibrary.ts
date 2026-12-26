@@ -5,6 +5,9 @@ import { cleanIsbn, mapGenres, parseHeightMm, parseYear, splitSeries } from './n
 const BASE = 'https://openlibrary.org';
 const SEARCH_FIELDS = 'key,title,subtitle,author_name,first_publish_year,isbn,number_of_pages_median,cover_i,subject,publisher';
 
+/** What a list of search results shows, and is matched on. A tenth of the size or less; the rest follows (see details). */
+export const LIST_FIELDS = 'key,title,subtitle,author_name,first_publish_year,number_of_pages_median,cover_i';
+
 export interface OLSearchDoc {
   key: string;
   title: string;
@@ -70,10 +73,24 @@ export function draftFromSearchDoc(doc: OLSearchDoc): BookDraft {
   };
 }
 
-export async function searchOpenLibrary(query: string, signal?: AbortSignal): Promise<OLSearchDoc[]> {
-  const url = `${BASE}/search.json?q=${encodeURIComponent(query)}&fields=${SEARCH_FIELDS}&limit=25`;
+export async function searchOpenLibrary(query: string, signal?: AbortSignal, { sort, limit = 25, fields = SEARCH_FIELDS }: { sort?: string; limit?: number; fields?: string } = {}): Promise<OLSearchDoc[]> {
+  const url = `${BASE}/search.json?q=${encodeURIComponent(query)}&fields=${fields}&limit=${limit}${sort ? `&sort=${sort}` : ''}`;
   const data = await getJson<{ docs: OLSearchDoc[] }>(url, signal);
   return data?.docs ?? [];
+}
+
+/** Full details of these works ("/works/OL45804W"), in the order asked for. Ones it can't find are left out. */
+export async function openLibraryWorks(keys: string[], signal?: AbortSignal): Promise<OLSearchDoc[]> {
+  if (!keys.length) return [];
+  const docs = await searchOpenLibrary(`key:(${keys.join(' OR ')})`, signal, { limit: keys.length });
+  const byKey = new Map(docs.map((d) => [d.key, d]));
+  return keys.flatMap((k) => byKey.get(k) ?? []);
+}
+
+/** The works most readers added to their reading lists this week, most first: only the main details. */
+export async function trendingOpenLibrary(limit: number): Promise<OLSearchDoc[]> {
+  const data = await getJson<{ works: OLSearchDoc[] }>(`${BASE}/trending/weekly.json?limit=${limit}`);
+  return data?.works ?? [];
 }
 
 /** Look up one specific edition by ISBN. Returns null when Open Library doesn't know it. */
