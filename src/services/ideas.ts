@@ -19,7 +19,8 @@ export interface IdeaShelfInfo {
   title: string;
   /** Short enough for the bookcase's sign. */
   sign: string;
-  icon: string;
+  /** A character for the sign, or a flame, which is an image. */
+  icon: '★' | '✦' | 'flame';
   color: string;
   /** What's on it, in a line. */
   about: string;
@@ -58,7 +59,7 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
     id: 'trending',
     title: 'Trending',
     sign: 'Trending',
-    icon: '↗',
+    icon: 'flame',
     color: '#a5483a',
     about: 'Trending this week',
     fetch: async () => {

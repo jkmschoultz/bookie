@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -22,6 +22,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 
 import { usePageState } from '@/components/PageState';
+import { usePageZoomOff } from '@/components/usePageZoomOff';
 import { Colors, Fonts, Wood } from '@/constants/theme';
 import { sampleBooks } from '@/library/sampleBooks';
 import { SHELF_CONTROLS } from '@/components/SortBar';
@@ -319,6 +320,8 @@ export interface HallwayFriend {
   color: string;
   /** Shown on the sign instead of the stand-in silhouette. */
   initial?: string;
+  /** Drawn on the sign instead of an initial. */
+  picture?: ReactElement;
   books: Book[];
   /**
    * A friend request: someone asking you ('incoming') or someone you asked ('outgoing'). Their bookcase is only a
@@ -498,15 +501,15 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
       <View style={[styles.sign, { [edge]: CASE_DEPTH + SIGN.gap }, f.request && styles.potentialSign]}>
         <LinearGradient colors={Wood.brass} style={[styles.signFace, f.request && styles.potentialSignFace]}>
           <View style={styles.photoFrame}>
-            <View style={[styles.photo, { backgroundColor: f.color }, f.initial != null && styles.initialPhoto]}>
-              {f.initial != null ? (
+            <View style={[styles.photo, { backgroundColor: f.color }, (f.picture ?? f.initial) != null && styles.initialPhoto]}>
+              {f.picture ?? (f.initial != null ? (
                 <Text style={styles.initial}>{f.initial}</Text>
               ) : (
                 <>
                   <View style={styles.head} />
                   <View style={styles.shoulders} />
                 </>
-              )}
+              ))}
             </View>
           </View>
           <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName]}>
@@ -1085,6 +1088,8 @@ export function FriendsLibraryHallway({
   const { reached, current } = usePageState();
   const reducedMotion = useReducedMotion();
   const focused = useIsFocused();
+  // The whole time it's there when it fills the screen: it stays drawn under the shelf of a bookcase that's opened.
+  usePageZoomOff(fill || (reached && current && focused));
   // Dressed for the season it is when the hallway opens; snow only falls while it's on screen.
   const [season] = useState(currentSeason);
   const seasonState = useMemo(() => ({ season, playing: reached && current && focused && !reducedMotion }), [season, reached, current, focused, reducedMotion]);
