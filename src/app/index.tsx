@@ -14,6 +14,7 @@ import { MovedBanner } from '@/components/MovedBanner';
 import { QuickActions } from '@/components/QuickActions';
 import { SettingsGlyph } from '@/components/SettingsGlyph';
 import { NoMatch, SortBar } from '@/components/SortBar';
+import { SupportPrompt } from '@/components/SupportPrompt';
 import { Bookcase } from '@/components/shelf/Bookcase';
 import { TOUR_STEPS, inPhoneBrowser } from '@/components/tourSteps';
 import { Colors, Fonts } from '@/constants/theme';
@@ -26,6 +27,7 @@ import {
   whatsNewMessage,
 } from '@/library/onboarding';
 import { sampleBooks } from '@/library/sampleBooks';
+import { supportPromptDue } from '@/library/supportPrompt';
 import { filterBooks } from '@/shelf/filter';
 import { useUi } from '@/store/uiStore';
 import type { Book } from '@/types';
@@ -45,6 +47,7 @@ export default function BookshelfScreen() {
   // Typing stays quick on a big library: the shelf catches up with the search box.
   const search = useDeferredValue(shelfSearch);
   const [actionBook, setActionBook] = useState<Book | null>(null);
+  const [askSupport, setAskSupport] = useState(false);
   const { friendBadge } = useAccount();
   const badge = friendBadge.requests + friendBadge.updated;
 
@@ -52,6 +55,8 @@ export default function BookshelfScreen() {
     if (!loaded) return;
     SplashScreen.hideAsync();
     (async () => {
+      // Checked every time, since the first check starts its clock.
+      const askDue = await supportPromptDue().catch(() => false);
       const seen = await seenTourVersion();
       const fresh = seen == null ? [] : tourSteps(TOUR_STEPS, seen, { phoneBrowser: inPhoneBrowser() });
       if (seen == null) router.push('/welcome');
@@ -62,7 +67,7 @@ export default function BookshelfScreen() {
           { text: 'Not now', style: 'cancel' },
           { text: 'Show me', onPress: () => router.push({ pathname: '/welcome', params: { since: String(seen) } }) },
         ]);
-      }
+      } else setAskSupport(askDue);
     })();
   }, [loaded]);
 
@@ -149,6 +154,8 @@ export default function BookshelfScreen() {
           />
         </>
       )}
+
+      {askSupport && books.length > 0 && <SupportPrompt bottomInset={insets.bottom} onClose={() => setAskSupport(false)} />}
 
       <QuickActions book={actionBook} onClose={() => setActionBook(null)} onOpen={openBook} />
     </View>

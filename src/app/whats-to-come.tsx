@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alert } from '@/components/alert';
+import { NotifyMe } from '@/components/NotifyMe';
 import { IDEAS, type Idea } from '@/components/whatsToComeIdeas';
 import { Colors, Fonts } from '@/constants/theme';
 import { likeIdea, loadLikedIdeas } from '@/services/ideaLikes';
@@ -12,7 +13,7 @@ import type { IdeaId } from '@shared/ideas';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/** Ideas for later on one page, each with a button to say you'd like it. Opened from Settings. */
+/** Ideas for later on one page, each with a button to say you'd like it. Opened from Settings and "Help Bookie grow". */
 export default function WhatsToComeScreen() {
   const insets = useSafeAreaInsets();
   /** Null until it's been read, so a button can't be tapped before it knows which way it goes. */
@@ -45,12 +46,13 @@ export default function WhatsToComeScreen() {
           <Text style={styles.close}>Close</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         <Text style={styles.body}>Ideas for later. None of them work yet: tell me which you’d like most.</Text>
+        <NotifyMe />
         {IDEAS.map((idea) => (
           <IdeaCard key={idea.id} idea={idea} liked={!!liked?.includes(idea.id)} disabled={!liked || sending != null} onToggle={() => toggle(idea.id)} />
         ))}
-        <Text style={styles.note}>The button sends only which idea you picked, not your name or your books.</Text>
+        <Text style={styles.note}>“I’d like this” sends only which idea you picked, not your name or your books.</Text>
       </ScrollView>
     </View>
   );

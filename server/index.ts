@@ -23,6 +23,7 @@ import {
 } from './routes/clubs';
 import { acceptRequest, declineRequest, friendBooks, listFriends, removeFriend, requestFriend } from './routes/friends';
 import { likeIdea } from './routes/ideas';
+import { notifyMe } from './routes/notify';
 import { addOptions, addVerify, signInOptions, signInVerify, signUpOptions, signUpVerify } from './routes/passkeys';
 import { sync } from './routes/sync';
 
@@ -68,6 +69,7 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/friends\/([^/]+)\/books$/, signedIn(friendBooks)],
   ['GET', /^\/api\/friends\/([^/]+)\/activity$/, signedIn(friendActivity)],
   ['POST', /^\/api\/friends\/([^/]+)\/activity\/seen$/, signedIn(markActivitySeen)],
+  ['POST', /^\/api\/notify$/, notifyMe],
   ['POST', /^\/api\/ideas\/([^/]+)\/like$/, likeIdea],
   ['GET', /^\/api\/clubs$/, signedIn(listClubs)],
   ['POST', /^\/api\/clubs$/, signedIn(createClub)],

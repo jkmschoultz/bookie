@@ -28,6 +28,7 @@ export const LIMITS = {
   signupIp: { name: 'signup-ip', max: 10, windowMs: 60 * 60 * 1000 },
   friendRequests: { name: 'friend-requests', max: 30, windowMs: 24 * 60 * 60 * 1000 },
   ideaLikes: { name: 'idea-likes', max: 40, windowMs: 24 * 60 * 60 * 1000 },
+  notify: { name: 'notify', max: 20, windowMs: 24 * 60 * 60 * 1000 },
   clubsMade: { name: 'clubs-made', max: 10, windowMs: 24 * 60 * 60 * 1000 },
   clubInvites: { name: 'club-invites', max: 60, windowMs: 24 * 60 * 60 * 1000 },
   clubBooks: { name: 'club-books', max: 100, windowMs: 24 * 60 * 60 * 1000 },

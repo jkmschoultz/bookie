@@ -1,27 +1,41 @@
+import { router } from 'expo-router';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
 import { SUPPORT_LINKS } from '@/constants/support';
+import { Colors } from '@/constants/theme';
+import { supportAnswered } from '@/library/supportPrompt';
 
-/** A friendly ask at the end of the tour and in Settings: say you'd like more, or chip in. Hidden until a link is set. */
-export function SupportNote() {
-  const { interest, donate } = SUPPORT_LINKS;
-  if (!interest && !donate) return null;
+/**
+ * A friendly ask, in Settings and now and then over the shelf (`onClose` adds a way to close it): see what's to come
+ * and say what you'd like, or chip in.
+ */
+export function SupportNote({ onClose }: { onClose?: () => void }) {
+  const { donate } = SUPPORT_LINKS;
+  const answer = (go: () => void) => {
+    supportAnswered().catch(() => {});
+    onClose?.();
+    go();
+  };
   return (
     <View style={styles.note}>
-      <Text style={styles.title}>💛 Help Bookie grow</Text>
-      <Text style={styles.body}>
-        Bookie is a small project with plans for more, like shelves for vinyl and DVDs. If you’d like to see it keep going, let me
-        know you’re interested{donate ? ', or chip in to support its development' : ''}.
-      </Text>
-      <View style={styles.buttons}>
-        {!!interest && (
-          <Pressable style={styles.primary} onPress={() => Linking.openURL(interest)} accessibilityRole="link">
-            <Text style={styles.primaryText}>I’m interested</Text>
+      <View style={styles.top}>
+        <Text style={styles.title}>💛 Help Bookie grow</Text>
+        {onClose && (
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+            <Text style={styles.close}>✕</Text>
           </Pressable>
         )}
+      </View>
+      <Text style={styles.body}>
+        Bookie is a small project with plans for more. If you’d like to see it keep going, tell me what you’d like next
+        {donate ? ', or chip in to support its development' : ''}.
+      </Text>
+      <View style={styles.buttons}>
+        <Pressable style={styles.primary} onPress={() => answer(() => router.push('/whats-to-come'))} accessibilityRole="button">
+          <Text style={styles.primaryText}>I’m interested</Text>
+        </Pressable>
         {!!donate && (
-          <Pressable style={styles.secondary} onPress={() => Linking.openURL(donate)} accessibilityRole="link">
+          <Pressable style={styles.secondary} onPress={() => answer(() => Linking.openURL(donate))} accessibilityRole="link">
             <Text style={styles.secondaryText}>Support development</Text>
           </Pressable>
         )}
@@ -32,7 +46,9 @@ export function SupportNote() {
 
 const styles = StyleSheet.create({
   note: { padding: 16, gap: 8, borderRadius: 14, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: Colors.text, fontSize: 16, fontWeight: '700' },
+  close: { color: Colors.textMuted, fontSize: 18, paddingHorizontal: 4 },
   body: { color: Colors.textMuted, fontSize: 15, lineHeight: 22 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   primary: { backgroundColor: Colors.accent, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16 },

@@ -23,7 +23,7 @@ A reading tracker that shows your library as a virtual bookshelf. Swipe along sh
 - **Get books in.** Search by title and author together (misspelled is fine), barcode scan, type them in, import a Goodreads export, or start with a sample library. Duplicates can be merged.
 - **Make it yours.** Pick a cover from any edition Open Library knows, upload your own photo, or keep a plain cloth cover. Type the title and author straight onto the cover, and add your own genres. Fields check what you type: real dates, a sensible year, a valid ISBN.
 - **Keeps your data with you.** Everything is stored on the device in SQLite, and that's the default. Export and restore a backup from Settings.
-- **An account if you want one.** Sign up with a username and a passkey or a password to keep your library in sync across devices, stored in the EU. Nothing leaves the device without one.
+- **An account if you want one.** Sign up with a username and a passkey or a password to keep your library in sync across devices, stored in the EU. Your library never leaves the device without one.
 - **Friends' library.** Add friends by username and walk down a hallway of their bookcases. Friends see your books, ratings and reading dates (never your notes), and you can hide your shelf. Tap a friend's book to see how they're getting on with it and add it to your own shelf.
 - **Book clubs.** Start a club, invite friends or send a link, and read one book at a time together. Everyone can suggest books; whoever runs the club picks the next one and when to meet: weekly, fortnightly, monthly, or on a date. Each member's progress follows the book on their own shelf, if they share it.
 - **Reading ideas.** The first bookcases in the friends' hallway hold trending books, bestsellers and recent releases (`src/services/ideas.ts`), from Open Library. The bestsellers are the New York Times number ones and Publishers Weekly's top ten of each year, as listed on Wikipedia. They're fetched by the device and kept for a day.
@@ -150,7 +150,8 @@ Nothing needs setting in the Cloudflare dashboard: `wrangler pages deploy` appli
 - `src/services/backup.ts`: backup file format (export / restore)
 - `src/services/files.ts`: reading picked files and saving the backup on native and web
 - `src/library/onboarding.ts`: remembers whether the first-launch walkthrough (`src/app/welcome.tsx`) has been seen
-- `src/app/whats-to-come.tsx`: ideas for later on one page (`src/components/whatsToComeIdeas.tsx`), opened from Settings. "I'd like this" adds one to a count per idea and stores nothing about who (`server/routes/ideas.ts`); see the counts with `npx wrangler d1 execute bookie-prod --remote --env production --command "SELECT * FROM idea_likes ORDER BY likes DESC"`
+- `src/app/whats-to-come.tsx`: ideas for later on one page (`src/components/whatsToComeIdeas.tsx`), opened from Settings. "I'd like this" adds one to a count per idea and stores nothing about who (`server/routes/ideas.ts`); see the counts with `npx wrangler d1 execute bookie-prod --remote --env production --command "SELECT * FROM idea_likes ORDER BY likes DESC"`. "Notify me" keeps an email address in `notify_emails` until it's removed there (`server/routes/notify.ts`); list them the same way
+- `src/library/supportPrompt.ts`: when "Help Bookie grow" slides up over the shelf: after a week, then every 60 days, or 180 once someone has answered it
 - `assets/icon/bookie-icon.svg`: source artwork for the app icon; the icon PNGs in `assets/images/` and `public/` are rendered from it
 - `src/components/BookFlight.tsx`: the book flying between its shelf and its page (geometry in `src/library/bookFlight.ts`)
 - `src/components/ScreenTransitions.tsx`: screen slides on web (which way to slide: `src/library/screenTransition.ts`)
