@@ -1,7 +1,12 @@
 import type { OLSearchDoc } from '../metadata/openLibrary';
-import { ideaBook, ideaBookId, ideaShelf, IDEA_SHELVES } from '../ideas';
+import { findBooks } from '../metadata/search';
+import { numberOnes, yearsBest } from '../metadata/wikipedia';
+import { getIdeaShelf, ideaBook, ideaBookId, ideaShelf, IDEA_SHELVES } from '../ideas';
 
 jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => {}) } }));
+
+jest.mock('../metadata/wikipedia');
+jest.mock('../metadata/search');
 
 const doc = (n: number, over: Partial<OLSearchDoc> = {}): OLSearchDoc => ({ key: `/works/OL${n}W`, title: `Book ${n}`, author_name: ['A. Writer'], cover_i: n, ...over });
 
@@ -24,5 +29,29 @@ describe('shelves of reading ideas', () => {
     const ids = IDEA_SHELVES.flatMap((s) => ideaShelf(s.id, docs).books.map((b) => b.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(Math.max(...ids)).toBeLessThan(-5000);
+  });
+
+  it('asks again within the hour when a list was missing, and otherwise after a day', async () => {
+    const HOUR = 60 * 60 * 1000;
+    jest.useFakeTimers({ now: new Date('2026-12-26T12:00:00Z') });
+    const later = (ms: number) => jest.setSystemTime(Date.now() + ms);
+    const book = { title: 'Book', author: 'A. Writer' };
+    jest.mocked(numberOnes).mockResolvedValue([book]);
+    jest.mocked(findBooks).mockResolvedValue(Array.from({ length: 30 }, (_, i) => doc(i + 1)));
+    const best = jest.mocked(yearsBest).mockRejectedValueOnce(new Error('429')).mockResolvedValue([book]);
+    expect((await getIdeaShelf('bestsellers')).books).toHaveLength(30);
+    later(0.9 * HOUR);
+    await getIdeaShelf('bestsellers');
+    expect(best).toHaveBeenCalledTimes(1);
+    later(0.2 * HOUR);
+    await getIdeaShelf('bestsellers');
+    expect(best).toHaveBeenCalledTimes(2);
+    later(23 * HOUR);
+    await getIdeaShelf('bestsellers');
+    expect(best).toHaveBeenCalledTimes(2);
+    later(2 * HOUR);
+    await getIdeaShelf('bestsellers');
+    expect(best).toHaveBeenCalledTimes(3);
+    jest.useRealTimers();
   });
 });

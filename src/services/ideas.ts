@@ -2,13 +2,15 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { draftFromSearchDoc, enrichDraft, searchOpenLibrary, type OLSearchDoc } from '@/services/metadata/lookup';
 import { openLibraryWorks, trendingOpenLibrary } from '@/services/metadata/openLibrary';
+import { findBooks } from '@/services/metadata/search';
+import { numberOnes, yearsBest } from '@/services/metadata/wikipedia';
 import { fromFriend } from '@/library/fromFriend';
 import { duplicateKey } from '@/library/duplicates';
 import type { Book, NewBook } from '@/types';
 
 /**
- * Shelves of reading ideas: the first bookcases in the Friends hallway. Their books come from Open Library, asked for
- * straight from the device like a book search, and are kept on it for a day.
+ * Shelves of reading ideas: the first bookcases in the Friends hallway. Their books come from Open Library (which books are
+ * bestsellers, from Wikipedia), asked for straight from the device like a book search, and are kept on it for a day.
  */
 export type IdeaShelfId = 'trending' | 'bestsellers' | 'new';
 
@@ -21,13 +23,35 @@ export interface IdeaShelfInfo {
   color: string;
   /** What's on it, in a line. */
   about: string;
-  fetch: (year: number) => Promise<OLSearchDoc[]>;
+  fetch: (year: number) => Promise<Found>;
+}
+
+interface Found {
+  docs: OLSearchDoc[];
+  /** False when something was missing or second best, so it's worth asking again soon. */
+  complete: boolean;
 }
 
 /** Books asked for, and shown at most (SHOW): some have no cover or author. */
 const ASK = 60;
+/** With fewer number ones than this, something went wrong: there's a year or more of them. */
+const FEWEST = 20;
 /** The books most people have on their Open Library reading lists. */
 const mostWanted = (query: string) => searchOpenLibrary(query, undefined, { sort: 'readinglog', limit: ASK });
+
+/**
+ * The ten best-selling books of each of the last two years, then the New York Times number ones of this year and last,
+ * latest first. The Times has closed its own feed, so the lists are Wikipedia's. If too few come of that (the page
+ * changed shape, say), it's the books Open Library has marked as bestsellers, mostly older ones.
+ */
+async function bestsellers(year: number): Promise<Found> {
+  // The number ones are most of the shelf, so it can do without the others for now.
+  const [best, ...lists] = await Promise.all([yearsBest(year).catch(() => null), numberOnes(year), numberOnes(year - 1)]);
+  // A book can be on several lists; findBooks gives it once.
+  const found = await findBooks([...(best ?? []), ...lists.flat()].slice(0, ASK));
+  if (found.length >= FEWEST) return { docs: found, complete: best != null };
+  return { docs: await mostWanted(`subject:"New York Times bestseller" first_publish_year:[${year - 2} TO ${year}] language:eng`), complete: false };
+}
 
 export const IDEA_SHELVES: IdeaShelfInfo[] = [
   {
@@ -41,7 +65,7 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
       const week = await trendingOpenLibrary(ASK);
       // The weekly list has no genres or page counts, so they're asked for; without them the books still show.
       const full = await openLibraryWorks(week.map((d) => d.key)).catch(() => []);
-      return full.length ? full : week;
+      return full.length ? { docs: full, complete: true } : { docs: week, complete: false };
     },
   },
   {
@@ -50,8 +74,8 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
     sign: 'Bestsellers',
     icon: '★',
     color: '#9a7428',
-    about: 'New York Times bestsellers of the last few years',
-    fetch: (year) => mostWanted(`subject:"New York Times bestseller" first_publish_year:[${year - 2} TO ${year}] language:eng`),
+    about: 'Number ones and yearly top tens, from Wikipedia',
+    fetch: bestsellers,
   },
   {
     id: 'new',
@@ -60,7 +84,7 @@ export const IDEA_SHELVES: IdeaShelfInfo[] = [
     icon: '✦',
     color: '#3f6f78',
     about: 'Popular books from this year and last',
-    fetch: (year) => mostWanted(`first_publish_year:[${year - 1} TO ${year}] language:eng`),
+    fetch: async (year) => ({ docs: await mostWanted(`first_publish_year:[${year - 1} TO ${year}] language:eng`), complete: true }),
   },
 ];
 
@@ -73,8 +97,9 @@ export interface IdeaShelf {
 }
 
 const SHOW = 48;
-const DAY = 24 * 60 * 60 * 1000;
-const cacheKey = (id: IdeaShelfId) => `ideas.v1.${id}`;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const cacheKey = (id: IdeaShelfId) => `ideas.v3.${id}`;
 
 const shelves = new Map<IdeaShelfId, { at: number; shelf: IdeaShelf }>();
 const loading = new Map<IdeaShelfId, Promise<IdeaShelf>>();
@@ -112,9 +137,11 @@ async function load(id: IdeaShelfId): Promise<IdeaShelf> {
   const kept = shelves.get(id);
   if (kept && Date.now() - kept.at < DAY) return kept.shelf;
   try {
-    const shelf = ideaShelf(id, await ideaShelfInfo(id)!.fetch(new Date().getFullYear()));
+    const { docs, complete } = await ideaShelfInfo(id)!.fetch(new Date().getFullYear());
+    const shelf = ideaShelf(id, docs);
     if (!shelf.books.length) throw new Error('No books came back.');
-    const entry = { at: Date.now(), shelf };
+    // An incomplete one is kept for an hour rather than a day.
+    const entry = { at: complete ? Date.now() : Date.now() - DAY + HOUR, shelf };
     shelves.set(id, entry);
     Storage.setItem(cacheKey(id), JSON.stringify(entry)).catch(() => {});
     return shelf;

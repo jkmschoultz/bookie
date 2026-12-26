@@ -1,7 +1,8 @@
+import { authorSurname } from '@/shelf/grouping';
 import { matchText, searchWords } from '@/shelf/textMatch';
 
 import { cleanIsbn } from './normalize';
-import { LIST_FIELDS, searchOpenLibrary, type OLSearchDoc } from './openLibrary';
+import { LIST_FIELDS, openLibraryWorks, searchOpenLibrary, type OLSearchDoc } from './openLibrary';
 import { Recent } from './recent';
 
 /** With at least this many books that have every word, near enough, there's no need to look further. */
@@ -67,4 +68,44 @@ async function search(typed: string, signal?: AbortSignal): Promise<{ docs: OLSe
   const near = await searchForgiving(query, signal).catch(() => null);
   const already = new Set(near?.map((d) => d.key));
   return { docs: [...(near ?? []), ...found.filter((d) => !already.has(d.key))], complete: near != null };
+}
+
+/** Books asked for by title in one search: enough to need few searches, without the address getting too long. */
+const TITLES_AT_ONCE = 20;
+
+const titleWords = (title: string) => searchWords(title).join(' ');
+
+/** "Diary of a Wimpy Kid: Partypooper" → "Partypooper", as Open Library often has books in a series. */
+const afterColon = (title: string) => title.split(':').slice(1).join(':').trim();
+
+/** Whether a search result is the book with this title: with or without its subtitle, or the series it's in. */
+function hasTitle(d: OLSearchDoc, title: string): boolean {
+  const wanted = titleWords(title);
+  if ([d.title, `${d.title} ${d.subtitle ?? ''}`].some((t) => titleWords(t) === wanted)) return true;
+  // Only one side may have more: "Dog Man: Unleashed" isn't "Dog Man: Fetch-22".
+  return title.includes(':') ? titleWords(d.title) === titleWords(afterColon(title)) : titleWords(d.title.split(':')[0]) === wanted;
+}
+
+/**
+ * Full details of these books, known only by title and author, in the order given. Of several with the same title and
+ * author, the most read one. Ones Open Library doesn't have are left out.
+ */
+export async function findBooks(books: { title: string; author: string }[]): Promise<OLSearchDoc[]> {
+  if (!books.length) return [];
+  const batches = Array.from({ length: Math.ceil(books.length / TITLES_AT_ONCE) }, (_, i) => books.slice(i * TITLES_AT_ONCE, (i + 1) * TITLES_AT_ONCE));
+  const found = await Promise.all(
+    batches.map((batch) => {
+      const query = batch
+        .flatMap((b) => [b.title, afterColon(b.title)].filter(Boolean).map((title) => `(title:"${plainQuery(title)}" AND author_name:"${plainQuery(authorSurname(b.author))}")`))
+        .join(' OR ');
+      return searchOpenLibrary(query, undefined, { sort: 'readinglog', limit: LOOK_THROUGH, fields: LIST_FIELDS });
+    }),
+  );
+  const docs = found.flat();
+  const keys = books.flatMap(({ title, author }) => {
+    const surname = searchWords(authorSurname(author)).join(' ');
+    const match = docs.find((d) => hasTitle(d, title) && d.author_name?.some((a) => ` ${searchWords(a).join(' ')} `.includes(` ${surname} `)));
+    return match?.key ?? [];
+  });
+  return openLibraryWorks([...new Set(keys)]);
 }

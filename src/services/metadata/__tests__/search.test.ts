@@ -1,5 +1,5 @@
 import type { OLSearchDoc } from '../openLibrary';
-import { forgivingQuery, plainQuery, searchBooks } from '../search';
+import { forgivingQuery, plainQuery, searchBooks, findBooks } from '../search';
 
 const doc = (n: number, title: string, author: string): OLSearchDoc => ({ key: `/works/OL${n}W`, title, author_name: [author] });
 const piranesi = doc(1, 'Piranesi', 'Susanna Clarke');
@@ -66,5 +66,33 @@ describe('searching for books to add', () => {
     await searchBooks('9780441172719');
     await searchBooks('9780441172719');
     expect(asked).toHaveLength(3);
+  });
+});
+
+describe('findBooks', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('finds the most read book with that title and author, in the order given', async () => {
+    const doc = (n: number, title: string, author: string) => ({ key: `/works/OL${n}W`, title, author_name: [author] });
+    const all = [doc(1, 'Summary of The Widow', 'John Grisham'), doc(2, 'The Widow', 'Fiona Barton'), doc(3, 'The Widow: A Novel', 'John Grisham'), doc(4, 'Stolen in Death', 'J.D. Robb'), doc(5, 'The Widow', 'John Grisham')];
+    const asked: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      asked.push(new URL(String(url)).searchParams.get('q')!);
+      return { ok: true, json: async () => ({ docs: all }) } as Response;
+    });
+    const found = await findBooks([{ title: 'Stolen in Death', author: 'J. D. Robb' }, { title: 'The Widow', author: 'John Grisham' }, { title: 'Not There', author: 'A. Nobody' }]);
+    expect(found.map((d) => d.key)).toEqual(['/works/OL4W', '/works/OL3W']);
+    expect(asked[1]).toBe('key:(/works/OL4W OR /works/OL3W)');
+  });
+
+  it('tells books in a series apart, with or without the series in the title', async () => {
+    const doc = (n: number, title: string, subtitle?: string) => ({ key: `/works/OL${n}W`, title, subtitle, author_name: ['Dav Pilkey'] });
+    const all = [doc(1, 'Dog Man'), doc(2, 'Dog Man', 'Fetch-22'), doc(3, 'Dog Man: Big Jim Begins'), doc(4, 'Big Jim Believes')];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => ({ ok: true, json: async () => ({ docs: all }) }) as Response);
+    const find = async (title: string) => (await findBooks([{ title, author: 'Dav Pilkey' }])).map((d) => d.key);
+    expect(await find('Dog Man: Big Jim Begins')).toEqual(['/works/OL3W']);
+    expect(await find('Dog Man: Big Jim Believes')).toEqual(['/works/OL4W']);
+    expect(await find('Dog Man: Unleashed')).toEqual([]);
+    expect(await find('Dog Man')).toEqual(['/works/OL1W']);
   });
 });
