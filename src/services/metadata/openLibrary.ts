@@ -70,10 +70,18 @@ export function draftFromSearchDoc(doc: OLSearchDoc): BookDraft {
   };
 }
 
-export async function searchOpenLibrary(query: string, signal?: AbortSignal): Promise<OLSearchDoc[]> {
-  const url = `${BASE}/search.json?q=${encodeURIComponent(query)}&fields=${SEARCH_FIELDS}&limit=25`;
+export async function searchOpenLibrary(query: string, signal?: AbortSignal, { sort, limit = 25, fields = SEARCH_FIELDS }: { sort?: string; limit?: number; fields?: string } = {}): Promise<OLSearchDoc[]> {
+  const url = `${BASE}/search.json?q=${encodeURIComponent(query)}&fields=${fields}&limit=${limit}${sort ? `&sort=${sort}` : ''}`;
   const data = await getJson<{ docs: OLSearchDoc[] }>(url, signal);
   return data?.docs ?? [];
+}
+
+/** Full details of these works ("/works/OL45804W"), in the order asked for. Ones it can't find are left out. */
+export async function openLibraryWorks(keys: string[], signal?: AbortSignal): Promise<OLSearchDoc[]> {
+  if (!keys.length) return [];
+  const docs = await searchOpenLibrary(`key:(${keys.join(' OR ')})`, signal, { limit: keys.length });
+  const byKey = new Map(docs.map((d) => [d.key, d]));
+  return keys.flatMap((k) => byKey.get(k) ?? []);
 }
 
 /** Look up one specific edition by ISBN. Returns null when Open Library doesn't know it. */

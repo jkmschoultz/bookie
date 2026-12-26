@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
-import { completeSearchResult, searchOpenLibrary, type OLSearchDoc } from '@/services/metadata/lookup';
+import { completeSearchResult, type OLSearchDoc } from '@/services/metadata/lookup';
 import { coverUrl } from '@/services/metadata/openLibrary';
+import { searchBooks } from '@/services/metadata/search';
 import { useUi } from '@/store/uiStore';
 
 export default function SearchScreen() {
@@ -27,7 +28,8 @@ export default function SearchScreen() {
       setSearching(true);
       setError(null);
       try {
-        setResults(await searchOpenLibrary(q, ctrl.signal));
+        const found = await searchBooks(q, ctrl.signal);
+        if (!ctrl.signal.aborted) setResults(found);
       } catch {
         if (!ctrl.signal.aborted) setError('Search failed. Check your connection.');
       } finally {
@@ -65,7 +67,7 @@ export default function SearchScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Title, author or ISBN"
+            placeholder="Title, author, both, or ISBN"
             placeholderTextColor={Colors.textMuted}
             autoFocus
             returnKeyType="search"
