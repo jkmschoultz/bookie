@@ -19,6 +19,7 @@ A reading tracker that shows your library as a virtual bookshelf. Swipe along sh
 - **Pull a book off the shelf.** Tap a spine and the book comes out of the shelf, turns from its spine to its cover and lands on its page; going back puts it back in its gap. Tap the cover on the page to see it big.
 - **Track your reading.** Reading, read, unread, want to read, did not finish, with ratings, dates and notes. A book you're reading gets a bookmark.
 - **Own it or not.** Books you don't own are faded. Starting a book you wanted asks whether it's on your shelf now.
+- **Find a book.** Search your own shelf or a friend's by title, author or series, and filter it by status or ownership. Typing errors are fine.
 - **Get books in.** Search by title and author together (misspelled is fine), barcode scan, type them in, import a Goodreads export, or start with a sample library. Duplicates can be merged.
 - **Make it yours.** Pick a cover from any edition Open Library knows, upload your own photo, or keep a plain cloth cover. Type the title and author straight onto the cover, and add your own genres. Fields check what you type: real dates, a sensible year, a valid ISBN.
 - **Keeps your data with you.** Everything is stored on the device in SQLite, and that's the default. Export and restore a backup from Settings.

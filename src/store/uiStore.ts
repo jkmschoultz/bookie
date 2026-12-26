@@ -13,14 +13,14 @@ interface UiState {
   statusFilter: ReadStatus[];
   /** null = both; true = only books on your shelf; false = only books you don't own. */
   ownedFilter: boolean | null;
+  /** What you're searching your shelf for; empty = not searching. */
+  shelfSearch: string;
   /** Metadata handed from search/scan to the book form. */
   draft: BookDraft | null;
   setSortMode: (mode: SortMode) => void;
   setLayoutMode: (mode: LayoutMode) => void;
-  toggleStatus: (status: ReadStatus) => void;
-  setOwnedFilter: (owned: boolean | null) => void;
-  /** Show everything again: no status filter and no ownership filter. */
-  clearFilters: () => void;
+  setFilters: (filters: { statuses: ReadStatus[]; owned: boolean | null }) => void;
+  setShelfSearch: (search: string) => void;
   setDraft: (draft: BookDraft | null) => void;
   /** Back to first-launch defaults. */
   reset: () => void;
@@ -31,8 +31,9 @@ const DEFAULTS = {
   layoutMode: 'row',
   statusFilter: [],
   ownedFilter: null,
+  shelfSearch: '',
   draft: null,
-} satisfies Pick<UiState, 'sortMode' | 'layoutMode' | 'statusFilter' | 'ownedFilter' | 'draft'>;
+} satisfies Pick<UiState, 'sortMode' | 'layoutMode' | 'statusFilter' | 'ownedFilter' | 'shelfSearch' | 'draft'>;
 
 export const useUi = create<UiState>()(
   // Only the shelf layout is a lasting preference (set in Settings); the rest starts fresh each launch.
@@ -41,12 +42,8 @@ export const useUi = create<UiState>()(
       ...DEFAULTS,
       setSortMode: (sortMode) => set({ sortMode }),
       setLayoutMode: (layoutMode) => set({ layoutMode }),
-      toggleStatus: (status) =>
-        set((s) => ({
-          statusFilter: s.statusFilter.includes(status) ? s.statusFilter.filter((x) => x !== status) : [...s.statusFilter, status],
-        })),
-      setOwnedFilter: (ownedFilter) => set({ ownedFilter }),
-      clearFilters: () => set({ statusFilter: [], ownedFilter: null }),
+      setFilters: ({ statuses, owned }) => set({ statusFilter: statuses, ownedFilter: owned }),
+      setShelfSearch: (shelfSearch) => set({ shelfSearch }),
       setDraft: (draft) => set({ draft }),
       reset: () => set(DEFAULTS),
     }),

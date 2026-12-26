@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { BringBooksNote } from '@/components/BringBooksNote';
 import { FriendsIcon } from '@/components/FriendsIcon';
 import { MovedBanner } from '@/components/MovedBanner';
 import { QuickActions } from '@/components/QuickActions';
-import { SortBar } from '@/components/SortBar';
+import { NoMatch, SortBar } from '@/components/SortBar';
 import { Bookcase } from '@/components/shelf/Bookcase';
 import { TOUR_STEPS, inBrowserTab } from '@/components/tourSteps';
 import { Colors, Fonts } from '@/constants/theme';
@@ -44,7 +44,9 @@ function friendsLabel({ requests, updated }: { requests: number; updated: number
 export default function BookshelfScreen() {
   const insets = useSafeAreaInsets();
   const { books, loaded, addBooks } = useLibrary();
-  const { sortMode, layoutMode, statusFilter, ownedFilter } = useUi();
+  const { sortMode, layoutMode, statusFilter, ownedFilter, shelfSearch } = useUi();
+  // Typing stays quick on a big library: the shelf catches up with the search box.
+  const search = useDeferredValue(shelfSearch);
   const [actionBook, setActionBook] = useState<Book | null>(null);
   const { friendBadge } = useAccount();
   const badge = friendBadge.requests + friendBadge.updated;
@@ -81,8 +83,8 @@ export default function BookshelfScreen() {
   }, [loaded]);
 
   const visible = useMemo(
-    () => filterBooks(books, { statuses: statusFilter, owned: ownedFilter }),
-    [books, statusFilter, ownedFilter],
+    () => filterBooks(books, { statuses: statusFilter, owned: ownedFilter, search }),
+    [books, statusFilter, ownedFilter, search],
   );
 
   const reduceMotion = useReducedMotion();
@@ -161,7 +163,7 @@ export default function BookshelfScreen() {
               bottomInset={insets.bottom}
             />
           ) : (
-            <Text style={styles.noMatch}>No books match these filters.</Text>
+            <NoMatch search={search} />
           )}
         </>
       )}
@@ -226,7 +228,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addText: { color: Colors.accentText, fontSize: 24, fontWeight: '700', marginTop: -2 },
-  noMatch: { color: Colors.textMuted, textAlign: 'center', marginTop: 60 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   emptyTitle: { color: Colors.text, fontSize: 22, fontFamily: Fonts.serif, fontWeight: '700' },
   emptyBody: { color: Colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21, marginBottom: 12 },
