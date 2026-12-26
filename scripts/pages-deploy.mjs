@@ -11,8 +11,7 @@ if (!branch) {
 }
 const env = branch === 'master' ? 'production' : 'preview';
 const database = env === 'production' ? 'bookie-prod' : 'bookie-staging';
-const wrangler = ['--yes', 'wrangler@4.161.0'];
-const run = (args) => execFileSync('npx', [...wrangler, ...args], { stdio: 'inherit' });
+const run = (args) => execFileSync('npx', ['--no-install', 'wrangler', ...args], { stdio: 'inherit' });
 
 copyFileSync('wrangler.toml', 'wrangler.toml.bak');
 try {

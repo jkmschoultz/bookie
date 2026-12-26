@@ -1,3 +1,4 @@
+import { MAX_STORED } from '../routes/sync';
 import { change, testApi } from './helpers';
 
 describe('POST /api/sync', () => {
@@ -116,5 +117,26 @@ describe('POST /api/sync', () => {
     // Bob sending the same id makes his own copy, and doesn't touch Ann's.
     await call('POST', '/api/sync', { since: 0, changes: [{ ...book, updatedAt: 9999, book: { ...book.book!, title: 'Bob’s' } }] }, { token: bob.token });
     expect((await call('POST', '/api/sync', { since: 0 }, { token: ann.token })).body.changes[0].book.title).toBe('Ann’s');
+  });
+
+  it('keeps count of what an account takes up, and stops at the limit, but always lets it shrink', async () => {
+    const { db, call, signUp } = testApi();
+    const { token, id } = await signUp('ann');
+    const send = (changes: unknown[]) => call('POST', '/api/sync', { since: 0, changes }, { token });
+    const counted = () => (db.raw.prepare('SELECT stored_bytes AS n FROM users WHERE id = ?').get(id) as { n: number }).n;
+    const actual = () => (db.raw.prepare('SELECT COALESCE(SUM(100 + length(data) + length(private_data)), 0) AS n FROM books WHERE user_id = ?').get(id) as { n: number }).n;
+    const a = change({ title: 'Dune', notes: 'x'.repeat(5000) });
+    const b = change({ title: 'Emma' });
+    await send([a, b]);
+    expect(counted()).toBe(actual());
+    // A shorter version, one that loses, and a new book in one go.
+    await send([{ ...a, updatedAt: 2000, book: { ...a.book!, notes: 'short' } }, { ...b, updatedAt: 1 }, change({ title: 'Kim' })]);
+    expect(counted()).toBe(actual());
+
+    db.raw.prepare('UPDATE users SET stored_bytes = ? WHERE id = ?').run(MAX_STORED - 10, id);
+    const refused = await send([change({ title: 'One too many' })]);
+    expect([refused.status, refused.body.error]).toEqual([413, 'account_full']);
+    expect((await send([{ ...a, updatedAt: 3000, deletedAt: 3000, book: null }])).status).toBe(200);
+    expect(counted()).toBeLessThan(MAX_STORED - 10);
   });
 });

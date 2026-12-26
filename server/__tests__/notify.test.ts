@@ -4,19 +4,25 @@ describe('asking to hear about new features', () => {
   const setUp = () => {
     const { db, call } = testApi();
     const notify = async (email: unknown, on: unknown = true) => (await call('POST', '/api/notify', { email, notify: on })).status;
-    const emails = () => db.raw.prepare('SELECT email FROM notify_emails').all().map((r) => r.email);
+    const emails = () => db.raw.prepare('SELECT email FROM notify_requests').all().map((r) => r.email);
     return { notify, emails };
   };
 
-  it('keeps an address once, and removes it when asked', async () => {
-    const { notify, emails } = setUp();
-    expect(await notify(' Reader@Example.com ')).toBe(200);
-    expect(await notify('reader@example.com')).toBe(200);
-    expect(emails()).toEqual(['reader@example.com']);
-    expect(await notify('reader@example.com', false)).toBe(200);
-    expect(emails()).toEqual([]);
-    // The same answer for an address that was never there.
-    expect(await notify('nobody@example.com', false)).toBe(200);
+  it('keeps an address, and removes it with the token it was given', async () => {
+    const { db, call } = testApi();
+    const post = (body: object) => call('POST', '/api/notify', body);
+    const kept = () => db.raw.prepare('SELECT DISTINCT email FROM notify_requests').all().map((r) => r.email);
+    const mine = (await post({ email: ' Reader@Example.com ', notify: true })).body.token;
+    const other = (await post({ email: 'reader@example.com', notify: true })).body.token;
+    expect(kept()).toEqual(['reader@example.com']);
+    // Someone who only knows the address can't take it out, and is told nothing.
+    for (const token of [undefined, null, 'a guess']) expect((await post({ email: 'reader@example.com', notify: false, token })).body).toEqual({ ok: true });
+    expect(db.raw.prepare('SELECT COUNT(*) AS n FROM notify_requests').get()).toEqual({ n: 2 });
+    // Each token takes out only its own entry.
+    await post({ email: 'reader@example.com', notify: false, token: other });
+    expect(kept()).toEqual(['reader@example.com']);
+    await post({ email: 'reader@example.com', notify: false, token: mine });
+    expect(kept()).toEqual([]);
   });
 
   it('refuses what isn’t an address', async () => {

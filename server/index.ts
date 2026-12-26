@@ -38,9 +38,11 @@ import { sync } from './routes/sync';
 
 type Handler = (ctx: Ctx) => Promise<Response>;
 const signedIn =
-  (fn: (ctx: Ctx, userId: string) => Promise<Response>): Handler =>
-  async (ctx) =>
-    fn(ctx, (await auth(ctx)).userId);
+  (fn: (ctx: Ctx, userId: string, sessionId: string) => Promise<Response>): Handler =>
+  async (ctx) => {
+    const { userId, sessionId } = await auth(ctx);
+    return fn(ctx, userId, sessionId);
+  };
 
 const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/health$/, health],
@@ -134,6 +136,12 @@ async function route(request: Request, env: Env, url: URL, origin: string | null
   if (!env.DB || !env.SESSION_SIGNING_KEY || env.SESSION_SIGNING_KEY.length < 32)
     return json({ ok: false, error: 'not_configured', message: 'Accounts aren’t set up here yet.' }, 503);
 
+  let params: string[];
+  try {
+    params = found.m!.slice(1).map(decodeURIComponent);
+  } catch {
+    return json({ error: 'bad_request', message: 'That address isn’t valid.' }, 400);
+  }
   const ctx: Ctx = {
     request,
     env,
@@ -142,7 +150,7 @@ async function route(request: Request, env: Env, url: URL, origin: string | null
     origin: origin ?? url.origin,
     client: client === 'native' ? 'native' : 'web',
     now: Date.now(),
-    params: found.m!.slice(1).map(decodeURIComponent),
+    params,
   };
   try {
     return await found.handler(ctx);

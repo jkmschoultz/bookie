@@ -130,7 +130,9 @@ Nothing needs setting in the Cloudflare dashboard: `wrangler pages deploy` appli
 
 **Restoring.** D1 Time Travel keeps 30 days: `npx wrangler d1 time-travel restore bookie-prod --env production --timestamp=2026-11-22T10:00:00Z`.
 
-**People's data.** Settings → Account & sync has Download my data (everything the account holds, as JSON) and Delete account, which deletes the user's rows in every table at once; the books on the device stay.
+**People's data.** Settings → Account & sync has Download my data (everything the account holds, as JSON) and Delete account, which deletes the user's rows in every table at once; the books on the device stay. Deleted data can still be in D1's Time Travel for up to 30 days, so after restoring an older copy, delete again any account that was deleted since. Addresses left under What's to come (`notify_requests`) aren't tied to an account and stay until the device that left them takes them out. Nothing checks that an address belongs to whoever typed it, so the first email to one must ask it to confirm, and every email needs a way to unsubscribe. The app tells people all this in `src/components/account/PrivacyNote.tsx`: keep the two in step.
+
+**Limits and safety.** One account's books can take up about 20 MB (`MAX_STORED` in `server/routes/sync.ts`, counted in `users.stored_bytes`); past that, sync says the account is full until something is removed. Changing a password signs out every other device. `public/_headers` stops other sites from showing Bookie in a frame. In CI, only the steps that talk to Cloudflare get its token, and packages can't run install scripts in those jobs.
 
 **Running it locally.** Copy `.dev.vars.example` to `.dev.vars` and fill in a key, then `npm run api:dev`: it builds the web app and serves it with the API and a local database at http://localhost:8788 (state in `.wrangler/`, never the real databases). Passkeys work there too, for `localhost`.
 

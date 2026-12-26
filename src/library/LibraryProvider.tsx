@@ -8,6 +8,7 @@ import type { Book, NewBook, ReadStatus } from '@/types';
 
 import { onOtherTab, tellOtherTabs } from './otherTabs';
 import type { DuplicateMerge } from './duplicates';
+import { keepLibrary } from './keepLibrary';
 import { applyChanges } from './mergeBooks';
 import { statusPatch } from './status';
 import { useCoverPalettes } from './useCoverPalettes';
@@ -62,6 +63,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       setLoaded(true);
     });
   }, [db]);
+
+  // Once there's something to lose, and not on a first visit: some browsers ask the user.
+  const hasBooks = books.length > 0;
+  useEffect(() => {
+    if (hasBooks) keepLibrary();
+  }, [hasBooks]);
 
   const addBook = useCallback(
     async (book: NewBook) => {

@@ -67,7 +67,7 @@ export function NotifyMe() {
               <Text style={styles.buttonText}>Notify me</Text>
             </Pressable>
           </View>
-          <Text style={styles.note}>Only used for news about Bookie. You can remove it here any time.</Text>
+          <Text style={styles.note}>Only used for news about Bookie, and kept apart from any account. You can remove it here, on this device, any time.</Text>
         </>
       )}
       {!!problem && (

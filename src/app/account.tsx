@@ -159,6 +159,7 @@ export default function AccountScreen() {
         {mode === 'password' && (
           <>
             <Text style={styles.lead}>{changing ? 'Choose a new password.' : `Add a password, to sign in where your passkey isn’t. At least ${PASSWORD_MIN} characters.`}</Text>
+            {changing && <Text style={formStyles.note}>Changing it signs you out on your other devices.</Text>}
             {changing && <Field label="Current password" value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry autoComplete="current-password" />}
             <Field label={changing ? 'New password' : 'Password'} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" error={passwordError} />
             <PrimaryButton
