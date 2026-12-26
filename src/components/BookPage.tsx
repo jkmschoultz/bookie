@@ -15,8 +15,9 @@ const COVER_WIDTH = 170;
 /**
  * The cover at the top of a book's page. A book opened from its shelf flies here (see BookFlight), and back again when
  * the page closes; tapping the cover shows it big. `scrollY` is how far the page has scrolled, for the flight back.
+ * `flies` is false for a page that isn't opened from a shelf of spines.
  */
-export function BookPageCover({ book, scrollY }: { book: Book; scrollY: RefObject<number> }) {
+export function BookPageCover({ book, scrollY, flies = true }: { book: Book; scrollY: RefObject<number>; flies?: boolean }) {
   // Keep this cover hidden until the flying book lands on it.
   const landing = useBookFlight((f) => f.flight?.book.id === book.id);
   const [flewIn] = useState(landing);
@@ -45,13 +46,13 @@ export function BookPageCover({ book, scrollY }: { book: Book; scrollY: RefObjec
       if (flight?.book.id === latest.current.id) finish();
       const seen = coverSeen.current;
       // (Development runs effects twice on mount; that isn't leaving.)
-      if (Platform.OS !== 'web' || reduceMotion || !seen || Date.now() - openedAt < 300) return;
+      if (!flies || Platform.OS !== 'web' || reduceMotion || !seen || Date.now() - openedAt < 300) return;
       // Where the page has scrolled to by now, on leaving, is the position wanted here.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       const rect = { ...seen.rect, y: seen.rect.y - (scrollY.current - seen.scrollY) };
       if (rect.y + rect.height > 0) returnToShelf(latest.current, rect);
     };
-  }, [reduceMotion, scrollY]);
+  }, [flies, reduceMotion, scrollY]);
 
   // Tapping the cover shows it big (CoverZoom), growing from where it is on the page.
   const [zoomFrom, setZoomFrom] = useState<Rect | null>(null);

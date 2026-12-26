@@ -2,7 +2,6 @@ import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import {
-  BookClubExample,
   ReadingCalendarExample,
   SuggestedReadingExample,
   VinylAndDvdExample,
@@ -37,13 +36,6 @@ export const WHATS_TO_COME_PAGES: WhatsToComePage[] = [
     title: 'Vinyl and DVDs',
     body: 'Shelves for your records and films, next to your books.',
     visual: <VinylAndDvdExample />,
-  },
-  {
-    tag: LATER,
-    icon: '☕',
-    title: 'Book clubs',
-    body: 'Start a club with friends and share one synced shelf. Everyone in the club sees the same books.',
-    visual: <BookClubExample />,
   },
   {
     tag: LATER,

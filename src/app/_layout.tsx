@@ -56,6 +56,11 @@ export default function RootLayout() {
                       <Stack.Screen name="friends/[id]/book/[book]" options={{ title: '', presentation: 'modal' }} />
                       <Stack.Screen name="ideas/[shelf]" options={{ title: '', animation: 'fade', presentation: Platform.OS === 'web' ? 'transparentModal' : undefined }} />
                       <Stack.Screen name="ideas/[shelf]/book/[book]" options={{ title: '', presentation: 'modal' }} />
+                      <Stack.Screen name="clubs/[id]/index" options={{ title: '', animation: 'fade', presentation: Platform.OS === 'web' ? 'transparentModal' : undefined }} />
+                      <Stack.Screen name="clubs/[id]/book/[book]" options={{ title: '', presentation: 'modal' }} />
+                      <Stack.Screen name="clubs/[id]/suggest" options={{ title: 'Suggest a book', presentation: 'modal' }} />
+                      <Stack.Screen name="clubs/new" options={{ title: 'Start a book club', presentation: 'modal' }} />
+                      <Stack.Screen name="join/[code]" options={{ title: 'Book club' }} />
                       <Stack.Screen name="move-in" options={{ headerShown: false }} />
                       <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
                       <Stack.Screen name="whats-to-come" options={{ headerShown: false, presentation: 'fullScreenModal' }} />

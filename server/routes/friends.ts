@@ -28,6 +28,7 @@ interface FriendRow {
 }
 
 export async function listFriends(ctx: Ctx, userId: string): Promise<Response> {
+  const invites = await ctx.db.prepare("SELECT COUNT(*) AS n FROM club_members WHERE user_id = ? AND status = 'invited'").bind(userId).first<{ n: number }>();
   const { results } = await ctx.db
     .prepare(
       `SELECT f.id, f.status, f.requester_id, u.id AS user_id, u.username, u.display_name, u.shelf_visible, f.created_at, f.responded_at,
@@ -48,6 +49,8 @@ export async function listFriends(ctx: Ctx, userId: string): Promise<Response> {
     friends: results.filter((r) => r.status === 'accepted').map((r) => ({ ...person(r), shelfVisible: !!r.shelf_visible, since: r.responded_at, unseen: r.unseen, activeRank: activeRank.get(r.user_id) ?? null })),
     incoming: results.filter((r) => r.status === 'pending' && r.requester_id !== userId).map((r) => ({ requestId: r.id, ...person(r), sentAt: r.created_at })),
     outgoing: results.filter((r) => r.status === 'pending' && r.requester_id === userId).map((r) => ({ requestId: r.id, ...person(r), sentAt: r.created_at })),
+    // Book club invitations waiting for an answer, for the badge on the Friends button.
+    clubInvites: invites?.n ?? 0,
   });
 }
 

@@ -34,14 +34,14 @@ const instant = (v: unknown): string | null => {
   if (Number.isNaN(ms)) throw invalid();
   return new Date(ms).toISOString();
 };
-const day = (v: unknown): string | null => {
+export const day = (v: unknown): string | null => {
   const s = text(v, 10);
   if (s != null && !DAY.test(s)) throw invalid();
   return s;
 };
 const invalid = () => badRequest('A book in that request isn’t valid.', 'invalid_book');
 
-function book(raw: unknown): NewBook {
+export function book(raw: unknown): NewBook {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
   if (JSON.stringify(raw).length > MAX_BOOK_BYTES) throw badRequest('A book in that request is too large.', 'invalid_book');
   const b = raw as Record<string, unknown>;

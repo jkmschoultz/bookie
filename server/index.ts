@@ -4,6 +4,23 @@ import { ApiError, json } from './http';
 import { deleteAccount, exportAccount, getAccount, updateAccount } from './routes/account';
 import { friendActivity, markActivitySeen } from './routes/activity';
 import { recover, refresh, setPassword, signInWithPassword, signOut, signUpWithPassword } from './routes/auth';
+import {
+  clubDetail,
+  clubProgress,
+  createClub,
+  deleteClub,
+  inviteFriend,
+  inviteLink,
+  joinByInvite,
+  joinByLink,
+  listClubs,
+  previewLink,
+  removeBook,
+  removeMember,
+  setCurrentBook,
+  suggestBook,
+  updateClub,
+} from './routes/clubs';
 import { acceptRequest, declineRequest, friendBooks, listFriends, removeFriend, requestFriend } from './routes/friends';
 import { addOptions, addVerify, signInOptions, signInVerify, signUpOptions, signUpVerify } from './routes/passkeys';
 import { sync } from './routes/sync';
@@ -50,6 +67,22 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/friends\/([^/]+)\/books$/, signedIn(friendBooks)],
   ['GET', /^\/api\/friends\/([^/]+)\/activity$/, signedIn(friendActivity)],
   ['POST', /^\/api\/friends\/([^/]+)\/activity\/seen$/, signedIn(markActivitySeen)],
+  ['GET', /^\/api\/clubs$/, signedIn(listClubs)],
+  ['POST', /^\/api\/clubs$/, signedIn(createClub)],
+  // What a link is for can be seen before signing up; joining needs an account. These come before /clubs/:id.
+  ['GET', /^\/api\/clubs\/link\/([^/]+)$/, previewLink],
+  ['POST', /^\/api\/clubs\/link\/([^/]+)\/join$/, signedIn(joinByLink)],
+  ['GET', /^\/api\/clubs\/([^/]+)$/, signedIn(clubDetail)],
+  ['PATCH', /^\/api\/clubs\/([^/]+)$/, signedIn(updateClub)],
+  ['DELETE', /^\/api\/clubs\/([^/]+)$/, signedIn(deleteClub)],
+  ['POST', /^\/api\/clubs\/([^/]+)\/link$/, signedIn(inviteLink)],
+  ['POST', /^\/api\/clubs\/([^/]+)\/join$/, signedIn(joinByInvite)],
+  ['POST', /^\/api\/clubs\/([^/]+)\/members$/, signedIn(inviteFriend)],
+  ['DELETE', /^\/api\/clubs\/([^/]+)\/members\/([^/]+)$/, signedIn(removeMember)],
+  ['POST', /^\/api\/clubs\/([^/]+)\/books$/, signedIn(suggestBook)],
+  ['DELETE', /^\/api\/clubs\/([^/]+)\/books\/([^/]+)$/, signedIn(removeBook)],
+  ['GET', /^\/api\/clubs\/([^/]+)\/books\/([^/]+)\/progress$/, signedIn(clubProgress)],
+  ['POST', /^\/api\/clubs\/([^/]+)\/current$/, signedIn(setCurrentBook)],
 ];
 
 /** Whether this deployment has its database and signing key, and the database has its tables. */
