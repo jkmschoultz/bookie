@@ -59,7 +59,7 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Friends and book clubs',
     points: ['Walk past your friends’ bookcases, or start a book club and read together. (Account required)'],
     visual: <FriendsLibraryHallway />,
-    news: 'Bookie has book clubs now: read one book at a time with friends, or anyone you send a link. Want a look?',
+    news: 'Bookie has book clubs now: read books with your friends, or anyone you send a link to. Want a look?',
   },
 ];
 
