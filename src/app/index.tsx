@@ -12,6 +12,7 @@ import { BringBooksNote } from '@/components/BringBooksNote';
 import { FriendsIcon } from '@/components/FriendsIcon';
 import { MovedBanner } from '@/components/MovedBanner';
 import { QuickActions } from '@/components/QuickActions';
+import { SettingsGlyph } from '@/components/SettingsGlyph';
 import { NoMatch, SortBar } from '@/components/SortBar';
 import { Bookcase } from '@/components/shelf/Bookcase';
 import { TOUR_STEPS, inBrowserTab } from '@/components/tourSteps';
@@ -137,7 +138,7 @@ export default function BookshelfScreen() {
             )}
           </Pressable>
           <Pressable onPress={() => router.push('/settings')} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="Settings">
-            <Text style={styles.iconText}>⚙</Text>
+            <SettingsGlyph />
           </Pressable>
           <Pressable onPress={() => router.push('/add')} style={styles.addButton} accessibilityRole="button" accessibilityLabel="Add books">
             <Text style={styles.addText}>＋</Text>
@@ -201,7 +202,6 @@ const styles = StyleSheet.create({
   subtitle: { color: Colors.textMuted, fontSize: 13, marginTop: 2 },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: Colors.textMuted, fontSize: 22 },
   badge: {
     position: 'absolute',
     top: 3,
