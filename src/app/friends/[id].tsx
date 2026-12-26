@@ -149,11 +149,7 @@ export default function FriendShelfScreen() {
             onSearch={setTyped}
             filters={{ ...filters, onChange: setFilters, ownedLabel: 'On their shelf' }}
           />
-          {visible.length ? (
-            <Bookcase books={visible} sortMode={sortMode} layoutMode={layoutMode} onOpen={openBook} onLongPress={showBook} bottomInset={insets.bottom} />
-          ) : (
-            <NoMatch search={search} />
-          )}
+          <Bookcase books={visible} sortMode={sortMode} layoutMode={layoutMode} onOpen={openBook} onLongPress={showBook} bottomInset={insets.bottom} filterKey={`${filters.statuses.join()}|${filters.owned}`} empty={<NoMatch search={search} />} />
         </>
       )}
       {news && <NewsPopup news={news} onClose={() => setNews(null)} />}

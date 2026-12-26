@@ -154,18 +154,16 @@ export default function BookshelfScreen() {
       ) : (
         <>
           <SortBar />
-          {visible.length ? (
-            <Bookcase
-              books={visible}
-              sortMode={sortMode}
-              layoutMode={layoutMode}
-              onOpen={openBook}
-              onLongPress={showActions}
-              bottomInset={insets.bottom}
-            />
-          ) : (
-            <NoMatch search={search} />
-          )}
+          <Bookcase
+            books={visible}
+            sortMode={sortMode}
+            layoutMode={layoutMode}
+            onOpen={openBook}
+            onLongPress={showActions}
+            bottomInset={insets.bottom}
+            filterKey={`${statusFilter.join()}|${ownedFilter}`}
+            empty={<NoMatch search={search} />}
+          />
         </>
       )}
 

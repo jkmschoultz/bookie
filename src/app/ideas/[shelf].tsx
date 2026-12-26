@@ -72,11 +72,7 @@ export default function IdeaShelfScreen() {
             {info.about}
           </Text>
           <ShelfControls sortMode={sortMode} onSortMode={setSortMode} modes={MODES} search={typed} onSearch={setTyped} />
-          {visible.length ? (
-            <Bookcase books={visible} sortMode={sortMode} layoutMode={layoutMode} onOpen={openBook} onLongPress={showBook} bottomInset={insets.bottom} />
-          ) : (
-            <NoMatch search={search} />
-          )}
+          <Bookcase books={visible} sortMode={sortMode} layoutMode={layoutMode} onOpen={openBook} onLongPress={showBook} bottomInset={insets.bottom} empty={<NoMatch search={search} />} />
         </>
       ) : problem ? (
         <>
