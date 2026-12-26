@@ -216,6 +216,7 @@ export default function FriendsScreen() {
         color: s.color,
         books: ideaBooks[s.id],
         ideas: { label: `${s.title}. ${s.about}` },
+        group: 'ideas',
       })),
     [ideaBooks],
   );
@@ -536,9 +537,9 @@ function FrontCaption({ title, line, bottom, onPress }: { title: string; line: s
 
 /** A club's bookcase in the hallway, with all its books; an invitation's, or a new club's, is only a "potential" one. */
 function clubCase(e: ClubEntry, seen: Record<string, string>): HallwayFriend {
-  if (e.kind === 'new') return { key: 'club:new', name: 'New club', initial: '+', color: '#5c4a3a', books: NO_BOOKS, request: 'outgoing', ideas: { label: 'Start a book club' } };
+  if (e.kind === 'new') return { key: 'club:new', name: 'New club', initial: '+', color: '#5c4a3a', books: NO_BOOKS, request: 'outgoing', group: 'clubs', ideas: { label: 'Start a book club' } };
   const { id, name } = e.kind === 'club' ? e.club : e.invite;
-  const sign = { key: `club:${id}`, name, initial: name.slice(0, 1).toUpperCase(), color: friendColour(name) };
+  const sign = { key: `club:${id}`, name, initial: name.slice(0, 1).toUpperCase(), color: friendColour(name), group: 'clubs' as const };
   if (e.kind === 'invite') return { ...sign, books: NO_BOOKS, request: 'incoming', ideas: { label: `${name}, book club invitation` } };
   const news = hasClubNews(e.club, seen);
   return { ...sign, books: e.club.books.map(clubBookToDraw), news, ideas: { label: `${name}, book club${news ? ', new book' : ''}` } };

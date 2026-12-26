@@ -333,6 +333,8 @@ export interface HallwayFriend {
   look?: ShelfLook;
   /** A bookcase of reading ideas, not a friend's: its sign says what's on it. `label` describes it to screen readers. */
   ideas?: { label: string };
+  /** Which group of bookcases it's in, which its sign's colour shows. A friend's, unless it says otherwise. */
+  group?: 'ideas' | 'clubs';
 }
 
 /** Sample books for each friend: their favourite genres first, then the rest. Ids are negative and unused elsewhere. */
@@ -486,12 +488,20 @@ function CaseShade({ side }: { side: -1 | 1 }) {
   );
 }
 
+/** A sign colour for each group, so it's clear where each starts and ends: gold for book lists, silver for clubs, warm red for friends. */
+const SIGN_PAINT = {
+  ideas: { face: Wood.brass, edge: '#7a5a22', text: Wood.brassText },
+  clubs: { face: ['#dfe2e6', '#979da6'], edge: '#636972', text: '#23272d' },
+  friends: { face: ['#c4553b', '#8a2f20'], edge: '#5e1d13', text: '#fbf1dc' },
+} as const;
+
 /**
- * A friend's aisle sign, like the ones at the end of library aisles: a flat brass sign held out into the hallway by two
+ * A friend's aisle sign, like the ones at the end of library aisles: a flat metal sign held out into the hallway by two
  * iron brackets on the bookcase's end, facing down the hallway, with a framed round picture and the friend's name.
  * A plain silhouette stands in until there are profile pictures. `fog` darkens it with distance.
  */
 function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 | 1; fog: object }) {
+  const paint = SIGN_PAINT[f.group ?? 'friends'];
   const edge = side === -1 ? 'left' : 'right';
   return (
     <>
@@ -499,7 +509,7 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
         <View key={top} style={[styles.bracket, { top, [edge]: CASE_DEPTH - SIGN.bracketReach }]} />
       ))}
       <View style={[styles.sign, { [edge]: CASE_DEPTH + SIGN.gap }, f.request && styles.potentialSign]}>
-        <LinearGradient colors={Wood.brass} style={[styles.signFace, f.request && styles.potentialSignFace]}>
+        <LinearGradient colors={paint.face} style={[styles.signFace, { borderColor: paint.edge }, f.request && styles.potentialSignFace]}>
           <View style={styles.photoFrame}>
             <View style={[styles.photo, { backgroundColor: f.color }, (f.picture ?? f.initial) != null && styles.initialPhoto]}>
               {f.picture ?? (f.initial != null ? (
@@ -512,7 +522,7 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
               ))}
             </View>
           </View>
-          <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName]}>
+          <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName, { color: paint.text }]}>
             {f.name}
           </Text>
         </LinearGradient>
@@ -1500,7 +1510,7 @@ const styles = StyleSheet.create({
   shelfSurface: { position: 'absolute', left: VX - CASE_LENGTH / 2, width: CASE_LENGTH, height: CASE_DEPTH },
   endTrim: { position: 'absolute', left: 4, right: 4, top: CROWN, bottom: BASE, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)', borderRadius: 2 },
   sign: { position: 'absolute', top: 0, width: SIGN.width, height: SIGN.height, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } },
-  signFace: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, borderRadius: 5, borderWidth: 1.5, borderColor: '#7a5a22' },
+  signFace: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, borderRadius: 5, borderWidth: 1.5 },
   bracket: { position: 'absolute', width: SIGN.gap + 2 * SIGN.bracketReach, height: SIGN.bracket, borderRadius: 1, backgroundColor: '#2b2420', borderTopWidth: 1, borderTopColor: '#6a5a4c' },
   photoFrame: { width: 30, height: 30, borderRadius: 15, padding: 2.5, backgroundColor: '#4f311b' },
   photo: { flex: 1, borderRadius: 13, overflow: 'hidden', alignItems: 'center' },
@@ -1508,7 +1518,7 @@ const styles = StyleSheet.create({
   initialPhoto: { justifyContent: 'center' },
   initial: { color: 'rgba(255,245,228,0.95)', fontFamily: Fonts.serif, fontSize: 14, fontWeight: '700' },
   shoulders: { width: 19, height: 14, borderRadius: 10, marginTop: 2, backgroundColor: 'rgba(255,245,228,0.85)' },
-  name: { color: Wood.brassText, fontFamily: Fonts.serif, fontSize: 13, fontWeight: '700' },
+  name: { fontFamily: Fonts.serif, fontSize: 13, fontWeight: '700' },
   // "Bestsellers" has to fit on a sign made for first names.
   ideasName: { fontSize: 8.5 },
   boards: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
