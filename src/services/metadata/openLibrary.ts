@@ -5,6 +5,9 @@ import { cleanIsbn, mapGenres, parseHeightMm, parseYear, splitSeries } from './n
 const BASE = 'https://openlibrary.org';
 const SEARCH_FIELDS = 'key,title,subtitle,author_name,first_publish_year,isbn,number_of_pages_median,cover_i,subject,publisher';
 
+/** What a list of search results shows, and is matched on. A tenth of the size or less; the rest follows (see details). */
+export const LIST_FIELDS = 'key,title,subtitle,author_name,first_publish_year,number_of_pages_median,cover_i';
+
 export interface OLSearchDoc {
   key: string;
   title: string;

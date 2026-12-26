@@ -1,7 +1,8 @@
 import { matchText, searchWords } from '@/shelf/textMatch';
 
 import { cleanIsbn } from './normalize';
-import { openLibraryWorks, searchOpenLibrary, type OLSearchDoc } from './openLibrary';
+import { LIST_FIELDS, searchOpenLibrary, type OLSearchDoc } from './openLibrary';
+import { Recent } from './recent';
 
 /** With at least this many books that have every word, near enough, there's no need to look further. */
 const ENOUGH = 3;
@@ -29,28 +30,41 @@ const docText = (d: OLSearchDoc) => [d.title, d.subtitle, ...(d.author_name ?? [
 /** Whether every word typed is in the title or author, near enough. */
 const hasEveryWord = (d: OLSearchDoc, typed: string) => matchText(typed, docText(d)).matched === 1;
 
-/** Books with every word typed, near enough, the most read first; with full details. */
+/** Books with every word typed, near enough, the most read first. */
 async function searchForgiving(typed: string, signal?: AbortSignal): Promise<OLSearchDoc[]> {
   const query = forgivingQuery(typed);
   if (!query) return [];
-  const wide = await searchOpenLibrary(query, signal, { sort: 'readinglog', limit: LOOK_THROUGH, fields: 'key,title,subtitle,author_name' });
-  const near = wide.filter((d) => hasEveryWord(d, typed));
-  return openLibraryWorks(near.slice(0, SHOW).map((d) => d.key), signal);
+  const wide = await searchOpenLibrary(query, signal, { sort: 'readinglog', limit: LOOK_THROUGH, fields: LIST_FIELDS });
+  return wide.filter((d) => hasEveryWord(d, typed)).slice(0, SHOW);
 }
 
 /**
  * Finds books by title, author, both together in any order, or ISBN. When what was typed finds little, it searches
  * again allowing for typing errors, and puts what that finds first: the best-known books, before oddly spelled editions.
+ * Results have only what a list shows (LIST_FIELDS); see details for the rest. Recent searches are answered from memory.
  */
 export async function searchBooks(typed: string, signal?: AbortSignal): Promise<OLSearchDoc[]> {
+  const key = typed.trim().toLowerCase().replace(/\s+/g, ' ');
+  const known = recent.get(key);
+  if (known) return known;
+  const { docs, complete } = await search(typed, signal);
+  // Finding nothing may only mean Open Library was busy, so that's asked again.
+  if (docs.length && complete) recent.set(key, docs);
+  return docs;
+}
+
+const recent = new Recent<OLSearchDoc[]>(40);
+
+/** `complete` is false when part of the search failed, so it's worth asking again. */
+async function search(typed: string, signal?: AbortSignal): Promise<{ docs: OLSearchDoc[]; complete: boolean }> {
   const isbn = /^[\d\sxX-]+$/.test(typed) ? cleanIsbn(typed) : null;
-  if (isbn) return searchOpenLibrary(`isbn:${isbn}`, signal);
+  if (isbn) return { docs: await searchOpenLibrary(`isbn:${isbn}`, signal, { fields: LIST_FIELDS }), complete: true };
   const query = plainQuery(typed);
-  if (!query) return [];
-  const found = await searchOpenLibrary(query, signal);
-  if (found.filter((d) => hasEveryWord(d, query)).length >= ENOUGH) return found;
+  if (!query) return { docs: [], complete: true };
+  const found = await searchOpenLibrary(query, signal, { fields: LIST_FIELDS });
+  if (found.filter((d) => hasEveryWord(d, query)).length >= ENOUGH) return { docs: found, complete: true };
   // If the second search fails, what the first one found still stands.
-  const near = await searchForgiving(query, signal).catch(() => []);
-  const already = new Set(near.map((d) => d.key));
-  return [...near, ...found.filter((d) => !already.has(d.key))];
+  const near = await searchForgiving(query, signal).catch(() => null);
+  const already = new Set(near?.map((d) => d.key));
+  return { docs: [...(near ?? []), ...found.filter((d) => !already.has(d.key))], complete: near != null };
 }

@@ -36,15 +36,18 @@ describe('searching for books to add', () => {
   });
 
   it('searches again for a misspelled title and author, near misses first and each book once', async () => {
-    const asked = answer([dune], [dune, piranesi], [piranesi]);
+    const asked = answer([dune], [dune, piranesi]);
     expect(await searchBooks('pirnaesi susana clark')).toEqual([piranesi, dune]);
-    // Only the near miss is asked for in full.
-    expect(asked[2]).toBe('key:(/works/OL1W)');
+    expect(asked).toHaveLength(2);
   });
 
   it('keeps what it found when the second search fails, but reports the first failing', async () => {
     answer([dune], new Error('offline'));
     expect(await searchBooks('dune herbrt')).toEqual([dune]);
+    // Half a search isn't remembered.
+    const again = answer([dune], [dune]);
+    await searchBooks('dune herbrt');
+    expect(again).toHaveLength(2);
     answer(new Error('offline'));
     await expect(searchBooks('dune')).rejects.toThrow('offline');
   });
@@ -53,5 +56,15 @@ describe('searching for books to add', () => {
     const asked = answer([dune]);
     await searchBooks('978-0-441-01359-3');
     expect(asked).toEqual(['isbn:9780441013593']);
+  });
+
+  it('answers a repeated search from memory, but asks again after finding nothing', async () => {
+    const asked = answer([dune], [], [], []);
+    await searchBooks('9780441013593');
+    await searchBooks(' 9780441013593 ');
+    expect(asked).toHaveLength(1);
+    await searchBooks('9780441172719');
+    await searchBooks('9780441172719');
+    expect(asked).toHaveLength(3);
   });
 });
