@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Colors } from '@/constants/theme';
 import type { BookFilter } from '@/shelf/filter';
@@ -18,7 +19,8 @@ const SORT_ROW = 36;
 const FILTER_ROW = 28;
 const ROW_GAP = 8;
 const BOTTOM = 10;
-/** How tall the bar is on a shelf that isn't being searched: with the filter row, and without. */
+const SIDE = 16;
+/** How tall the bar is: with the filter row, and without. */
 export const SHELF_CONTROLS = { filters: SORT_ROW + ROW_GAP + FILTER_ROW + BOTTOM, sortOnly: SORT_ROW + BOTTOM };
 
 interface Props {
@@ -39,6 +41,19 @@ interface Props {
 /** Searching, sorting and filtering a shelf, the same on yours and on a friend's. */
 export function ShelfControls({ sortMode, onSortMode, modes = SORT_MODES, search, onSearch, filters }: Props) {
   const [searching, setSearching] = useState(search !== '');
+  const window = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(window.width);
+  const reducedMotion = useReducedMotion();
+  const opened = useSharedValue(searching ? 1 : 0);
+  useEffect(() => {
+    const to = searching ? 1 : 0;
+    opened.set(reducedMotion ? to : withTiming(to, { duration: 260, easing: Easing.out(Easing.cubic) }));
+  }, [searching, reducedMotion, opened]);
+  // The field grows from the round button over the sorts, like the one for finding a friend; the shelf below stays put.
+  const full = Math.max(SORT_ROW, rowWidth - 2 * SIDE);
+  const field = useAnimatedStyle(() => ({ width: SORT_ROW + (full - SORT_ROW) * opened.value }));
+  const fieldContent = useAnimatedStyle(() => ({ opacity: opened.value }));
+  const sorts = useAnimatedStyle(() => ({ opacity: 1 - opened.value }));
   const close = () => {
     setSearching(false);
     onSearch('');
@@ -48,39 +63,47 @@ export function ShelfControls({ sortMode, onSortMode, modes = SORT_MODES, search
 
   return (
     <View style={styles.container}>
-      {searching && (
-        <View style={styles.searchRow}>
-          <TextInput
-            value={search}
-            onChangeText={onSearch}
-            placeholder="Title, author or series"
-            placeholderTextColor={Colors.textMuted}
-            autoFocus
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
-            accessibilityLabel="Search this shelf"
-            style={styles.input}
-          />
-          <Pressable onPress={close} hitSlop={8} style={styles.close} accessibilityRole="button" accessibilityLabel="Close search">
-            <Text style={styles.closeText}>✕</Text>
-          </Pressable>
-        </View>
-      )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sortRow} contentContainerStyle={styles.row} keyboardShouldPersistTaps="handled">
-        {!searching && (
-          <>
-            <Pressable onPress={() => setSearching(true)} hitSlop={6} style={styles.searchButton} accessibilityRole="button" accessibilityLabel="Search this shelf">
+      <View style={styles.sortRow} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+        <Animated.View style={[styles.sorts, sorts]} pointerEvents={searching ? 'none' : 'auto'} aria-hidden={searching}>
+          <View style={styles.divider} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sortChips} keyboardShouldPersistTaps="handled">
+            {modes.map((mode) => (
+              <Chip key={mode} label={SORT_LABELS[mode]} selected={sortMode === mode} onPress={() => onSortMode(mode)} />
+            ))}
+          </ScrollView>
+        </Animated.View>
+        <Animated.View style={[styles.field, field]}>
+          {searching ? (
+            <>
+              <View style={styles.searchIcon}>
+                <SearchGlyph />
+              </View>
+              <Animated.View style={[styles.fieldInner, fieldContent]}>
+                <TextInput
+                  value={search}
+                  onChangeText={onSearch}
+                  placeholder="Title, author or series"
+                  placeholderTextColor={Colors.textMuted}
+                  autoFocus
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  returnKeyType="search"
+                  onKeyPress={(e) => e.nativeEvent.key === 'Escape' && close()}
+                  accessibilityLabel="Search this shelf"
+                  style={styles.input}
+                />
+                <Pressable onPress={close} hitSlop={8} style={styles.close} accessibilityRole="button" accessibilityLabel="Close search">
+                  <Text style={styles.closeText}>✕</Text>
+                </Pressable>
+              </Animated.View>
+            </>
+          ) : (
+            <Pressable onPress={() => setSearching(true)} hitSlop={6} style={styles.searchIcon} accessibilityRole="button" accessibilityLabel="Search this shelf">
               <SearchGlyph />
             </Pressable>
-            <View style={styles.divider} />
-          </>
-        )}
-        {modes.map((mode) => (
-          <Chip key={mode} label={SORT_LABELS[mode]} selected={sortMode === mode} onPress={() => onSortMode(mode)} />
-        ))}
-      </ScrollView>
+          )}
+        </Animated.View>
+      </View>
       {onChange && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={styles.row} keyboardShouldPersistTaps="handled">
           <Chip small label="All" selected={statuses.length === 0 && owned === null} onPress={() => onChange({ statuses: [], owned: null })} />
@@ -125,13 +148,29 @@ export function SortBar() {
 const styles = StyleSheet.create({
   container: { gap: ROW_GAP, paddingBottom: BOTTOM },
   // Fixed heights that don't stretch: a sideways list would otherwise grow to share the screen with the shelf.
-  sortRow: { height: SORT_ROW, flexGrow: 0 },
+  sortRow: { height: SORT_ROW },
   filterRow: { height: FILTER_ROW, flexGrow: 0 },
-  row: { gap: 8, paddingHorizontal: 16, alignItems: 'center' },
-  searchButton: { width: SORT_ROW, height: SORT_ROW, borderRadius: SORT_ROW / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  row: { gap: 8, paddingHorizontal: SIDE, alignItems: 'center' },
+  sorts: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: SIDE + SORT_ROW + 8 },
+  sortChips: { gap: 8, paddingLeft: 8, paddingRight: SIDE, alignItems: 'center' },
+  field: {
+    position: 'absolute',
+    left: SIDE,
+    top: 0,
+    height: SORT_ROW,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: SORT_ROW / 2,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    // On the web, 'hidden' would let the browser scroll the growing field sideways to show the focused input.
+    overflow: Platform.OS === 'web' ? ('clip' as 'hidden') : 'hidden',
+  },
+  searchIcon: { width: SORT_ROW - 2, height: SORT_ROW - 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  fieldInner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   divider: { width: 1, height: 16, backgroundColor: Colors.border },
-  searchRow: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
-  input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingHorizontal: 14, paddingVertical: 9, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  input: { flex: 1, minWidth: 0, color: Colors.text, fontSize: 16, paddingHorizontal: 4, paddingVertical: 6, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   close: { paddingHorizontal: 14, paddingVertical: 8 },
   closeText: { color: Colors.textMuted, fontSize: 15 },
   noMatch: { color: Colors.textMuted, textAlign: 'center', marginTop: 60, paddingHorizontal: 32 },
