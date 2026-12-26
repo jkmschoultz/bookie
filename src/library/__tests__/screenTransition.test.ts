@@ -38,4 +38,10 @@ describe('nextTransition', () => {
   it('does nothing when the path stays the same', () => {
     expect(nextTransition(['/', '/book/3'], '/book/3')).toEqual({ transition: null, trail: ['/', '/book/3'] });
   });
+
+  it('treats a shelf of ideas like a friend’s', () => {
+    expect(nextTransition(['/', '/friends'], '/ideas/trending')).toMatchObject({ transition: null });
+    expect(nextTransition(['/', '/friends', '/ideas/trending'], '/ideas/trending/book/OL1W')).toMatchObject({ transition: null });
+    expect(nextTransition(['/', '/friends', '/ideas/trending'], '/friends')).toMatchObject({ transition: null });
+  });
 });

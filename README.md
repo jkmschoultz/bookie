@@ -25,6 +25,7 @@ A reading tracker that shows your library as a virtual bookshelf. Swipe along sh
 - **Keeps your data with you.** Everything is stored on the device in SQLite, and that's the default. Export and restore a backup from Settings.
 - **An account if you want one.** Sign up with a username and a passkey or a password to keep your library in sync across devices, stored in the EU. Nothing leaves the device without one.
 - **Friends' library.** Add friends by username and walk down a hallway of their bookcases. Friends see your books, ratings and reading dates (never your notes), and you can hide your shelf. Tap a friend's book to see how they're getting on with it and add it to your own shelf.
+- **Reading ideas.** The first bookcases in the friends' hallway hold trending books, bestsellers and recent releases, from Open Library (`src/services/ideas.ts`), fetched by the device and kept for a day.
 - **Works as an app.** Runs on the web and can be added to a phone's home screen, and runs in Expo Go.
 
 ## Built with

@@ -84,6 +84,12 @@ export async function openLibraryWorks(keys: string[], signal?: AbortSignal): Pr
   return keys.flatMap((k) => byKey.get(k) ?? []);
 }
 
+/** The works most readers added to their reading lists this week, most first: only the main details. */
+export async function trendingOpenLibrary(limit: number): Promise<OLSearchDoc[]> {
+  const data = await getJson<{ works: OLSearchDoc[] }>(`${BASE}/trending/weekly.json?limit=${limit}`);
+  return data?.works ?? [];
+}
+
 /** Look up one specific edition by ISBN. Returns null when Open Library doesn't know it. */
 export async function lookupOpenLibraryIsbn(isbn: string, signal?: AbortSignal): Promise<BookDraft | null> {
   const [edition, search] = await Promise.all([
