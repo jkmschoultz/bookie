@@ -22,6 +22,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 
 import { usePageState } from '@/components/PageState';
+import { usePageZoomOff } from '@/components/usePageZoomOff';
 import { Colors, Fonts, Wood } from '@/constants/theme';
 import { sampleBooks } from '@/library/sampleBooks';
 import { SHELF_CONTROLS } from '@/components/SortBar';
@@ -1087,6 +1088,8 @@ export function FriendsLibraryHallway({
   const { reached, current } = usePageState();
   const reducedMotion = useReducedMotion();
   const focused = useIsFocused();
+  // The whole time it's there when it fills the screen: it stays drawn under the shelf of a bookcase that's opened.
+  usePageZoomOff(fill || (reached && current && focused));
   // Dressed for the season it is when the hallway opens; snow only falls while it's on screen.
   const [season] = useState(currentSeason);
   const seasonState = useMemo(() => ({ season, playing: reached && current && focused && !reducedMotion }), [season, reached, current, focused, reducedMotion]);
