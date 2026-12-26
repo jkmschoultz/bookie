@@ -9,6 +9,8 @@ import type { Book } from '@/types';
 import { COVER_ASPECT, Cover } from './Cover';
 
 const TILE = 60;
+/** Covers shown to start with, and added by each "Show more". */
+const PAGE = 12;
 
 interface Props {
   /** For the plain cover tile's colours. */
@@ -22,8 +24,9 @@ interface Props {
   onUpload: () => void;
 }
 
-/** A row of covers to pick from: add your own photo, a plain cover, then each one found. */
+/** A row of covers to pick from: add your own photo, a plain cover, then the ones found, a dozen at a time. */
 export function CoverChoices({ book, selected, options, loading, onChoose, onUpload }: Props) {
+  const [shown, setShown] = useState(PAGE);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroller} contentContainerStyle={styles.row}>
       <Tile selected={false} label="Choose your own photo" onPress={onUpload}>
@@ -35,9 +38,18 @@ export function CoverChoices({ book, selected, options, loading, onChoose, onUpl
       <Tile selected={selected == null} label="Plain cover" onPress={() => onChoose(null)}>
         <Cover book={{ ...book, coverUrl: null }} width={TILE} />
       </Tile>
-      {options.map((url) => (
+      {options.slice(0, shown).map((url) => (
         <Thumb key={url} url={url} selected={selected === url} onPress={() => onChoose(url)} />
       ))}
+      {options.length > shown && (
+        <Pressable
+          style={[styles.tile, styles.placeholder, styles.more]}
+          onPress={() => setShown((n) => n + PAGE)}
+          accessibilityRole="button"
+          accessibilityLabel="Show more covers">
+          <Text style={styles.moreText}>Show more</Text>
+        </Pressable>
+      )}
       {loading && (
         <View style={[styles.tile, styles.placeholder]}>
           <ActivityIndicator color={Colors.accent} />
@@ -95,6 +107,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
+  // In line with the covers, which have a frame around them.
+  more: { marginVertical: 4 },
+  moreText: { color: Colors.accent, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   plus: { color: Colors.accent, fontSize: 20, fontWeight: '600' },
   upload: { color: Colors.textMuted, fontSize: 10, textAlign: 'center' },
 });

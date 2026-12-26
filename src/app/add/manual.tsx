@@ -151,7 +151,8 @@ export default function BookFormScreen() {
   const [uploads, setUploads] = useState<string[]>([]);
   useEffect(() => {
     let left = false;
-    const lookup = { workKey: work, isbn: base.isbn13 ?? base.isbn10, title: base.title, author: base.authors[0] };
+    // A search result's ISBN is just one of its editions', so it says nothing about which cover you'd want.
+    const lookup = { workKey: work, isbn: work ? null : (base.isbn13 ?? base.isbn10), title: base.title, author: base.authors[0] };
     if (!lookup.workKey && !lookup.isbn && !lookup.title) return;
     findCoverOptions(lookup).then((urls) => {
       if (left) return;
