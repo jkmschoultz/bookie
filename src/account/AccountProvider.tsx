@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import * as repo from '@/db/books';
 import { useLibrary } from '@/library/LibraryProvider';
+import { onOtherTab, tellOtherTabs } from '@/library/otherTabs';
 import { deleteCoverPhotos, saveJsonFile } from '@/services/files';
 import type { AccountSummary } from '@shared/account';
 import { today } from '@/types';
@@ -122,7 +123,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     now.current.saved = next;
     setSavedState(next);
     await storeSaved(next);
+    tellOtherTabs('account');
   }, []);
+
+  // Another browser tab saved something about the account. Signing in or out there, or turning sync on or off, starts
+  // this tab over, so it never syncs with an account it hasn't been told about.
+  useEffect(
+    () =>
+      onOtherTab('account', async () => {
+        const before = now.current.saved;
+        const s = await loadSaved().catch(() => null);
+        if (!s || savedUnreadable.current || now.current.saved !== before) return;
+        if (s.account?.id !== before.account?.id || s.linkedUserId !== before.linkedUserId || s.syncEnabled !== before.syncEnabled) window.location.reload();
+        else {
+          now.current.saved = s;
+          setSavedState(s);
+          setSync((x) => ({ ...x, lastSyncedAt: s.lastSyncedAt }));
+        }
+      }),
+    [],
+  );
 
   const syncing = useRef<Promise<void> | null>(null);
   const retry = useRef<{ timer?: ReturnType<typeof setTimeout>; failures: number }>({ failures: 0 });

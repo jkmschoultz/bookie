@@ -1,3 +1,6 @@
+// First, before anything opens a database.
+import '@/library/installTabStorage';
+
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';

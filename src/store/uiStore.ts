@@ -1,3 +1,6 @@
+// First: this store reads its settings as soon as it's imported.
+import '@/library/installTabStorage';
+
 import Storage from 'expo-sqlite/kv-store';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';

@@ -68,7 +68,9 @@ The first deploy asks you to log in to Cloudflare. Like CI, both deploys first b
 
 Bookie used to live at `bookie.expo.app` (EAS Hosting). It's frozen on its last deploy, which shows a "Bookie has moved" banner: a library lives in the browser, tied to the address it was saved at, so **Move my books** opens `mybookie.pages.dev/move-in` in a new window and hands the library across with `postMessage` (the same JSON as Export backup, plus the shelf layout). Books already there are skipped and nothing at the old address is deleted. Settings → Export backup and Restore from backup also work across the two.
 
-The old address is no longer updated, so keep the receiving side working with it: `src/app/move-in.tsx` and the message format in `src/library/move.ts` (each side only accepts messages from the other's exact origin). Don't send `Cross-Origin-Opener-Policy` from `mybookie.pages.dev`: it cuts the new window off from the old one. Bookie can only open its library in one tab per address, so a move fails if `mybookie.pages.dev` is already open in another tab; the banner says so.
+The old address is no longer updated, so keep the receiving side working with it: `src/app/move-in.tsx` and the message format in `src/library/move.ts` (each side only accepts messages from the other's exact origin). Don't send `Cross-Origin-Opener-Policy` from `mybookie.pages.dev`: it cuts the new window off from the old one. 
+
+**Several tabs.** Bookie works in several browser tabs at once, all with the same library. expo-sqlite itself lets only one tab open its files, so `src/library/tabStorage.ts` stands in for its worker: tabs take turns with the storage, handing it over whenever they're idle. `src/library/otherTabs.ts` tells the other tabs what changed. It relies on the messages expo-sqlite sends its worker, so try two tabs after upgrading Expo. On the web, only use expo-sqlite's async functions: the synchronous ones can't wait for another tab.
 
 ## Continuous integration
 
