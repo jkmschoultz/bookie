@@ -8,7 +8,7 @@ export interface PageState {
 }
 
 /**
- * Where a picture's page stands in the "What's to come" preview, where every page is mounted at once. Anywhere else a
+ * Where a picture's page stands in the welcome tour, where every page is mounted at once. Anywhere else a
  * picture is simply on screen.
  */
 export const PageStateContext = createContext<PageState>({ reached: true, current: true });

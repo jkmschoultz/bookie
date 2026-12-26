@@ -39,6 +39,13 @@ describe('nextTransition', () => {
     expect(nextTransition(['/', '/book/3'], '/book/3')).toEqual({ transition: null, trail: ['/', '/book/3'] });
   });
 
+  it('turns to a book club in the hallway, and opens its books and forms as sheets', () => {
+    expect(nextTransition(['/', '/friends'], '/clubs/abc')).toMatchObject({ transition: null });
+    expect(nextTransition(['/', '/friends'], '/clubs/new')).toMatchObject({ transition: 'sheet-open' });
+    expect(nextTransition(['/', '/friends', '/clubs/abc'], '/clubs/abc/book/x1')).toMatchObject({ transition: 'sheet-open' });
+    expect(nextTransition(['/', '/friends', '/clubs/abc', '/clubs/abc/suggest'], '/clubs/abc')).toMatchObject({ transition: 'sheet-close' });
+  });
+
   it('treats a shelf of ideas like a friend’s', () => {
     expect(nextTransition(['/', '/friends'], '/ideas/trending')).toMatchObject({ transition: null });
     expect(nextTransition(['/', '/friends', '/ideas/trending'], '/ideas/trending/book/OL1W')).toMatchObject({ transition: null });

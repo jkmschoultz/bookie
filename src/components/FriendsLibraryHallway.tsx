@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, Fragment, memo, startTransition, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -27,7 +27,21 @@ import { Colors, Fonts, Wood } from '@/constants/theme';
 import { sampleBooks } from '@/library/sampleBooks';
 import { SHELF_CONTROLS } from '@/components/SortBar';
 import { ChristmasWindow, FarEndPresents, Garland, Wreath } from '@/components/HallwayChristmas';
-import { currentSeason, type Season } from '@/library/season';
+import { Balloons, NEW_YEAR_LIGHTS, NewYearWindow, YearSign } from '@/components/HallwayNewYear';
+import {
+  AutumnFarEnd,
+  AutumnWindow,
+  EasterFarEnd,
+  FlowerWreath,
+  GARLANDS,
+  HalloweenFarEnd,
+  SpringFarEnd,
+  SpringWindow,
+  SummerFarEnd,
+  SummerWindow,
+  WinterWindow,
+} from '@/components/HallwaySeasons';
+import { currentSeason, yearSeenIn, type Season } from '@/library/season';
 import { caseAt, caseBounds, type HallwayView } from '@/shelf/hallwayHit';
 import { hallwayShelves, type HallwaySpine } from '@/shelf/hallwayShelves';
 import { shelfMetrics, shelfZoom } from '@/shelf/zoom';
@@ -50,7 +64,7 @@ import type { Book } from '@/types';
  * real turn of the whole scene in 3-D, not a turn of the flat picture. At rest the camera transform does nothing.
  */
 
-/** The picture's width before it is scaled to the page, and its height in the What's to come box. */
+/** The picture's width before it is scaled to the page, and its height in the welcome tour's box. */
 const W = 340;
 const BOX_H = 330;
 /** Distance from the eye to the picture, in world units. */
@@ -69,7 +83,7 @@ const FIRST_CASE = -40;
 const BOOK_SCALE = 0.28;
 
 /**
- * The heights in the picture. In the What's to come box it's 330 high; full screen it's as tall as the screen at the same
+ * The heights in the picture. In the welcome tour's box it's 330 high; full screen it's as tall as the screen at the same
  * width, so the hallway is taller (a higher ceiling, taller bookcases with more shelves) and seen just the same.
  * Everything vertical is in proportion to the picture's height: the eye, floor, ceiling, bookcases and shelves.
  */
@@ -103,7 +117,7 @@ const BOX = geometry(BOX_H);
 const GeometryContext = createContext<Geometry>(BOX);
 const useGeometry = () => use(GeometryContext);
 
-/** The season the hallway is dressed for (see library/season), and whether its animations (snow) may run. */
+/** The season the hallway is dressed for (see library/season), and whether its animations (snow, leaves, fireworks) may run. */
 const SeasonContext = createContext<{ season: Season | null; playing: boolean }>({ season: null, playing: false });
 
 /** Walk between one stop and the next: from one bookcase to the next one along, on the other side. */
@@ -333,6 +347,8 @@ export interface HallwayFriend {
   look?: ShelfLook;
   /** A bookcase of reading ideas, not a friend's: its sign says what's on it. `label` describes it to screen readers. */
   ideas?: { label: string };
+  /** Which group of bookcases it's in, which its sign's colour shows. A friend's, unless it says otherwise. */
+  group?: 'ideas' | 'clubs';
 }
 
 /** Sample books for each friend: their favourite genres first, then the rest. Ids are negative and unused elsewhere. */
@@ -344,7 +360,7 @@ function friend(index: number, name: string, color: string, genres: string[]): H
   return { key: name, name, color, books };
 }
 
-/** The made-up friends in the What's to come preview. */
+/** The made-up friends in the welcome tour's preview. */
 const demoFriends = () => [
   friend(0, 'Maja', '#b66b4b', ['Literary Fiction', 'Classics', 'Poetry']),
   friend(1, 'Tom', '#557d83', ['Science Fiction']),
@@ -486,12 +502,20 @@ function CaseShade({ side }: { side: -1 | 1 }) {
   );
 }
 
+/** A sign colour for each group, so it's clear where each starts and ends: gold for book lists, silver for clubs, warm red for friends. */
+const SIGN_PAINT = {
+  ideas: { face: Wood.brass, edge: '#7a5a22', text: Wood.brassText },
+  clubs: { face: ['#dfe2e6', '#979da6'], edge: '#636972', text: '#23272d' },
+  friends: { face: ['#c4553b', '#8a2f20'], edge: '#5e1d13', text: '#fbf1dc' },
+} as const;
+
 /**
- * A friend's aisle sign, like the ones at the end of library aisles: a flat brass sign held out into the hallway by two
+ * A friend's aisle sign, like the ones at the end of library aisles: a flat metal sign held out into the hallway by two
  * iron brackets on the bookcase's end, facing down the hallway, with a framed round picture and the friend's name.
  * A plain silhouette stands in until there are profile pictures. `fog` darkens it with distance.
  */
 function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 | 1; fog: object }) {
+  const paint = SIGN_PAINT[f.group ?? 'friends'];
   const edge = side === -1 ? 'left' : 'right';
   return (
     <>
@@ -499,7 +523,7 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
         <View key={top} style={[styles.bracket, { top, [edge]: CASE_DEPTH - SIGN.bracketReach }]} />
       ))}
       <View style={[styles.sign, { [edge]: CASE_DEPTH + SIGN.gap }, f.request && styles.potentialSign]}>
-        <LinearGradient colors={Wood.brass} style={[styles.signFace, f.request && styles.potentialSignFace]}>
+        <LinearGradient colors={paint.face} style={[styles.signFace, { borderColor: paint.edge }, f.request && styles.potentialSignFace]}>
           <View style={styles.photoFrame}>
             <View style={[styles.photo, { backgroundColor: f.color }, (f.picture ?? f.initial) != null && styles.initialPhoto]}>
               {f.picture ?? (f.initial != null ? (
@@ -512,7 +536,7 @@ function AisleSign({ friend: f, side, fog }: { friend: HallwayFriend; side: -1 |
               ))}
             </View>
           </View>
-          <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName]}>
+          <Text numberOfLines={1} style={[styles.name, f.ideas && styles.ideasName, { color: paint.text }]}>
             {f.name}
           </Text>
         </LinearGradient>
@@ -864,6 +888,7 @@ const Ceiling = memo(function Ceiling({ walk, cam, length }: { walk: SharedValue
 const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: SharedValue<number>; cam: SharedValue<Camera>; side: -1 | 1; length: number }) {
   const { FLOOR, CEILING, CASE_TOP } = useGeometry();
   const { season } = use(SeasonContext);
+  const dressing = season && DRESSINGS[season];
   const all = span(length);
   return (
     <Plane
@@ -880,7 +905,7 @@ const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: Sha
       />
       <View style={styles.wallRail} />
       {/* Above the bookcases, where the wall is bare, moving along with them. */}
-      {season === 'christmas' && <Garland length={all} top={(CASE_TOP - CEILING) * 0.32} walk={walk} />}
+      {dressing?.garland && <Garland length={all} top={(CASE_TOP - CEILING) * 0.32} walk={walk} {...dressing.garland} />}
       <LinearGradient
         colors={['rgba(8,5,2,0)', 'rgba(8,5,2,0.6)', 'rgba(8,5,2,0.95)']}
         locations={[fromNear(length, 0.05), fromNear(length, 0.4), fromNear(length, 0.9)]}
@@ -892,18 +917,47 @@ const SideWall = memo(function SideWall({ walk, cam, side, length }: { walk: Sha
   );
 });
 
-/** The far end of the hallway: a tall window with moonlight, or at Christmas a snowy night with a wreath and presents. */
+interface Dressing {
+  /** What's out of the window at the far end. */
+  Window: ComponentType<{ height: number; playing: boolean }>;
+  /** Over the window: a wreath, or the new year. */
+  Above?: ComponentType;
+  /** Standing at the foot of the far wall. */
+  FarEnd?: ComponentType;
+  /** Along the side walls; `{}` is Christmas's own. */
+  garland?: { lights?: string[]; green?: string; dot?: number };
+}
+
+const NewYearSign = () => {
+  const [year] = useState(() => yearSeenIn(new Date()));
+  return <YearSign year={year} />;
+};
+
+/** How the hallway is dressed for each season (see library/season). */
+const DRESSINGS: Record<Season, Dressing> = {
+  christmas: { Window: ChristmasWindow, Above: () => <Wreath size={44} />, FarEnd: FarEndPresents, garland: {} },
+  newyear: { Window: NewYearWindow, Above: NewYearSign, FarEnd: Balloons, garland: { lights: NEW_YEAR_LIGHTS, green: '#a9802f' } },
+  winter: { Window: WinterWindow },
+  spring: { Window: SpringWindow, FarEnd: SpringFarEnd, garland: GARLANDS.spring },
+  easter: { Window: SpringWindow, FarEnd: EasterFarEnd, garland: GARLANDS.spring },
+  summer: { Window: SummerWindow, FarEnd: SummerFarEnd, garland: GARLANDS.summer },
+  midsummer: { Window: (p) => <SummerWindow {...p} maypole />, Above: FlowerWreath, FarEnd: SummerFarEnd, garland: GARLANDS.summer },
+  autumn: { Window: AutumnWindow, FarEnd: AutumnFarEnd, garland: GARLANDS.autumn },
+  halloween: { Window: (p) => <AutumnWindow {...p} night />, FarEnd: HalloweenFarEnd, garland: GARLANDS.halloween },
+};
+
+/** The far end of the hallway: a tall window with whatever the season has out there, or plain moonlight. */
 const FarWall = memo(function FarWall({ walk, cam, length }: { walk: SharedValue<number>; cam: SharedValue<Camera>; length: number }) {
   const { FLOOR, CEILING } = useGeometry();
   const { season, playing } = use(SeasonContext);
   const height = FLOOR - CEILING;
-  const christmas = season === 'christmas';
+  const { Window, Above, FarEnd } = (season && DRESSINGS[season]) || ({} as Partial<Dressing>);
   return (
     <Facing walk={walk} cam={cam} x={0} y={(FLOOR + CEILING) / 2} z={-length} hideAfter={0} besides width={2 * HALF_WIDTH} height={height}>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: FAR_WALL }]} />
       <View style={styles.window}>
-        {christmas ? (
-          <ChristmasWindow height={height * WINDOW_SHARE - 12} playing={playing} />
+        {Window ? (
+          <Window height={height * WINDOW_SHARE - 12} playing={playing} />
         ) : (
           <>
             <LinearGradient colors={['#2c3e5c', '#4d6a8c', '#22324a']} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
@@ -915,14 +969,12 @@ const FarWall = memo(function FarWall({ walk, cam, length }: { walk: SharedValue
         <View style={[styles.mullionH, { top: '70%' }]} />
       </View>
       <View style={styles.sill} />
-      {christmas && (
-        <>
-          <View style={[styles.wreath, { top: height * 0.105 - 22 }]}>
-            <Wreath size={44} />
-          </View>
-          <FarEndPresents />
-        </>
+      {Above && (
+        <View style={[styles.aboveWindow, { top: height * 0.105 - 22 }]}>
+          <Above />
+        </View>
       )}
+      {FarEnd && <FarEnd />}
     </Facing>
   );
 });
@@ -1056,7 +1108,7 @@ const Hallway = memo(function Hallway({ walk, cam, friends, chosen }: { walk: Sh
  * Walking down a library hallway, with a bookcase for each friend along both walls, each with an aisle sign with their
  * name and picture. Dragging up or down walks, and stops at the nearest bookcase.
  *
- * Without `friends` it's the What's to come preview: made-up friends, and a loop of swiping down to walk further in.
+ * Without `friends` it's the welcome tour's preview: made-up friends, and a loop of swiping down to walk further in.
  * With them it's the real Friends screen: it stays where you leave it, `onWalk` hears which bookcase is in front,
  * tapping a bookcase opens it, whichever it is (`onOpen`), and `walkTo` walks to a bookcase (each new `key` walks again). With `fill` it fills its
  * parent, edge to edge, and the hallway is as tall as the screen; otherwise it's a box the shape of the preview.
@@ -1090,7 +1142,7 @@ export function FriendsLibraryHallway({
   const focused = useIsFocused();
   // The whole time it's there when it fills the screen: it stays drawn under the shelf of a bookcase that's opened.
   usePageZoomOff(fill || (reached && current && focused));
-  // Dressed for the season it is when the hallway opens; snow only falls while it's on screen.
+  // Dressed for the season it is when the hallway opens; snow only falls, and fireworks only go off, while it's on screen.
   const [season] = useState(currentSeason);
   const seasonState = useMemo(() => ({ season, playing: reached && current && focused && !reducedMotion }), [season, reached, current, focused, reducedMotion]);
   // The hallway is drawn once its size is known and its page reached. In a box it keeps the preview's shape; filling
@@ -1500,7 +1552,7 @@ const styles = StyleSheet.create({
   shelfSurface: { position: 'absolute', left: VX - CASE_LENGTH / 2, width: CASE_LENGTH, height: CASE_DEPTH },
   endTrim: { position: 'absolute', left: 4, right: 4, top: CROWN, bottom: BASE, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)', borderRadius: 2 },
   sign: { position: 'absolute', top: 0, width: SIGN.width, height: SIGN.height, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 3, shadowOffset: { width: 0, height: 2 } },
-  signFace: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, borderRadius: 5, borderWidth: 1.5, borderColor: '#7a5a22' },
+  signFace: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, borderRadius: 5, borderWidth: 1.5 },
   bracket: { position: 'absolute', width: SIGN.gap + 2 * SIGN.bracketReach, height: SIGN.bracket, borderRadius: 1, backgroundColor: '#2b2420', borderTopWidth: 1, borderTopColor: '#6a5a4c' },
   photoFrame: { width: 30, height: 30, borderRadius: 15, padding: 2.5, backgroundColor: '#4f311b' },
   photo: { flex: 1, borderRadius: 13, overflow: 'hidden', alignItems: 'center' },
@@ -1508,7 +1560,7 @@ const styles = StyleSheet.create({
   initialPhoto: { justifyContent: 'center' },
   initial: { color: 'rgba(255,245,228,0.95)', fontFamily: Fonts.serif, fontSize: 14, fontWeight: '700' },
   shoulders: { width: 19, height: 14, borderRadius: 10, marginTop: 2, backgroundColor: 'rgba(255,245,228,0.85)' },
-  name: { color: Wood.brassText, fontFamily: Fonts.serif, fontSize: 13, fontWeight: '700' },
+  name: { fontFamily: Fonts.serif, fontSize: 13, fontWeight: '700' },
   // "Bestsellers" has to fit on a sign made for first names.
   ideasName: { fontSize: 8.5 },
   boards: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
@@ -1525,7 +1577,7 @@ const styles = StyleSheet.create({
   moon: { position: 'absolute', top: 30, right: 22, width: 18, height: 18, borderRadius: 9, backgroundColor: '#f1e8c8' },
   mullionV: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 4, marginLeft: -2, backgroundColor: '#3a2817' },
   mullionH: { position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: '#3a2817' },
-  wreath: { position: 'absolute', left: HALF_WIDTH - 22 },
+  aboveWindow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   sill: { position: 'absolute', left: 110, right: 110, bottom: '34%', height: 8, backgroundColor: '#5a3c22' },
   cone: { position: 'absolute', top: CONE_TOP, height: 0, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
   pool: { position: 'absolute', height: 24, borderRadius: 999 },

@@ -32,11 +32,6 @@ export function VinylAndDvdExample() {
   return <TourShelf height={118} scale={0.55} label="Example shelf: two books, then record sleeves with one record half out of its sleeve, then DVD cases" slots={[{ books: [again(EXAMPLE_SHELVES[0].books[0], -141), again(EXAMPLE_SHELVES[1].books[0], -142)], caption: 'Books' }, { extras: <><RecordSleeve colors={['#d89a3b', '#7a1f1f']} /><RecordSpines colors={['#1f3a5f', '#e8e0cf', '#2f4a3a']} /></>, caption: 'Vinyl' }, { extras: <DvdCases colors={['#9b2226', '#1c1c1c', '#2e5c8a', '#e3c27a']} />, caption: 'DVDs' }]} />;
 }
 
-const CLUB = ['M', 'T', 'E', 'S'];
-export function BookClubExample() {
-  return <View style={styles.club}><View style={styles.members}>{CLUB.map((initial, i) => <View key={`${initial}-${i}`} style={styles.member}><Text style={styles.memberText}>{initial}</Text></View>)}<Text style={styles.clubName}>Thursday club · 4 members</Text></View><TourShelf height={150} scale={0.75} label="Example shelf: a book club's shared shelf, the same for all four members" slots={[{ books: [again(EXAMPLE_SHELVES[2].books[1], -151), again(EXAMPLE_SHELVES[0].books[1], -152), again(EXAMPLE_SHELVES[1].books[4], -153), again(EXAMPLE_SHELVES[0].books[3], -154)], caption: 'Club shelf', note: 'Synced: everyone sees the same books' }]} /></View>;
-}
-
 export function SuggestedReadingExample() {
   return <TourShelf height={150} scale={0.7} label="Example shelf: three books you've read, and two suggested books drawn as outlines" slots={[{ books: [again(EXAMPLE_SHELVES[0].books[0], -161), again(EXAMPLE_SHELVES[2].books[2], -162), again(EXAMPLE_SHELVES[1].books[1], -163)], caption: 'Your shelf' }, { books: [book(-131, 'Jonathan Strange', 'Clarke', ['#2f4a3a', '#e3c27a'], 1006, 190, 'want', false), book(-132, 'The Night Circus', 'Morgenstern', ['#1c1c1c', '#e8e0cf'], 400, 203, 'want', false)], caption: 'Suggested', note: 'Because you read Piranesi' }]} />;
 }
@@ -92,11 +87,6 @@ const styles = StyleSheet.create({
   dvd: { width: 9, height: 80, marginRight: 1, padding: 1, borderRadius: 2, backgroundColor: '#15171a' },
   dvdInsert: { flex: 1, borderRadius: 1, overflow: 'hidden' },
   dvdBand: { height: 8, backgroundColor: 'rgba(255,255,255,0.75)' },
-  club: { gap: 10 },
-  members: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' },
-  member: { width: 30, height: 30, borderRadius: 15, backgroundColor: Colors.surfaceRaised, borderWidth: 1, borderColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
-  memberText: { color: Colors.text, fontSize: 13, fontWeight: '700' },
-  clubName: { color: Colors.textMuted, fontSize: 13, marginLeft: 4 },
   calendar: { alignSelf: 'center', width: '100%', maxWidth: 320, padding: 10, borderRadius: 10, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
   monthHeading: { alignItems: 'center', marginBottom: 8 },
   monthName: { color: Colors.text, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },

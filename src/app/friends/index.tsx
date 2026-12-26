@@ -6,6 +6,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import {
+  clubBookToDraw,
+  currentBook,
+  getClubs,
+  hasClubNews,
+  loadSeenClubBooks,
+  meetingDay,
+  meetingsOf,
+  nextMeetingOf,
+  membersLine,
+  type ClubInvite,
+  type ClubLists,
+  type ClubSummary,
+} from '@/account/clubs';
+import {
   acceptFriend,
   askFriend,
   declineFriend,
@@ -22,6 +36,7 @@ import {
 import { DEFAULT_FRIEND_SORT, FRIEND_SORTS, loadFriendSort, loadViewed, saveFriendSort, sortFriends, type FriendSort } from '@/account/friendSort';
 import { PrimaryButton } from '@/components/account/Form';
 import { alert } from '@/components/alert';
+import { ClubInviteSheet } from '@/components/clubs/ClubInviteSheet';
 import { cachedIdeaShelf, getIdeaShelf, IDEA_SHELVES, type IdeaShelfInfo } from '@/services/ideas';
 import { FlameGlyph } from '@/components/FlameGlyph';
 import { FriendsLibraryHallway, type HallwayFriend } from '@/components/FriendsLibraryHallway';
@@ -41,19 +56,25 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 const openIdeas = (s: IdeaShelfInfo) => router.push({ pathname: '/ideas/[shelf]', params: { shelf: s.id, from: 'hallway' } });
 
+const openClub = (id: string) => router.push({ pathname: '/clubs/[id]', params: { id, from: 'hallway' } });
+
+/** A club you're in, one you're invited to, or the empty bookcase that starts a new one. */
+type ClubEntry = { kind: 'club'; club: ClubSummary } | { kind: 'invite'; invite: ClubInvite } | { kind: 'new' };
+const NO_CLUBS: ClubEntry[] = [];
+
 /** A friend's bookcase, or a request's (a "potential" bookcase). */
 type Entry = { kind: 'friend'; friend: Friend } | { kind: 'incoming' | 'outgoing'; request: FriendRequest };
 
-/** Reading ideas have the first bookcases in the hallway; friends' come after them. */
+/** Reading ideas have the first bookcases in the hallway; book clubs come after them, then friends'. */
 const IDEAS = IDEA_SHELVES.length;
 
 const entryName = (e: Entry) => friendName(e.kind === 'friend' ? e.friend : e.request);
 const entryUser = (e: Entry) => (e.kind === 'friend' ? e.friend : e.request);
 
 /**
- * Friends: the whole screen is a hallway, with a few bookcases of reading ideas by the entrance and then one for each
- * friend. Requests are "potential" bookcases (incoming
- * just after the ideas, sent ones at the far end). A search button at the top walks to a friend, or sends a request to a
+ * Friends: the whole screen is a hallway, with a few bookcases of reading ideas by the entrance, then your book clubs, and
+ * then one for each friend. Requests are "potential" bookcases (incoming
+ * just after the clubs, sent ones at the far end). A search button at the top walks to a friend, or sends a request to a
  * username. Needs an account.
  */
 export default function FriendsScreen() {
@@ -61,6 +82,9 @@ export default function FriendsScreen() {
   const insets = useSafeAreaInsets();
   const [lists, setLists] = useState<FriendLists | null>(null);
   const [shelves, setShelves] = useState<Record<string, Book[]>>({});
+  const [clubs, setClubs] = useState<ClubLists | null>(null);
+  const [seenClubs, setSeenClubs] = useState<Record<string, string>>({});
+  const [clubInvite, setClubInvite] = useState<ClubInvite | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [front, setFront] = useState(0);
   const [walkTo, setWalkTo] = useState<{ index: number; key: number } | undefined>();
@@ -85,11 +109,14 @@ export default function FriendsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const next = await getFriends();
+      // Without its clubs the hallway still has its friends.
+      const [next, nextClubs, seen] = await Promise.all([getFriends(), getClubs().catch(() => null), loadSeenClubBooks()]);
       setFriendBadge(friendBadgeOf(next));
       // Each friend's books, for their bookcase in the hallway; the hallway is drawn once, with them.
       const loaded = await Promise.all(next.friends.map(async (f) => [f.userId, (await getFriendShelf(f.userId, true).catch(() => null))?.books ?? []] as const));
       setLists(next);
+      setClubs((now) => nextClubs ?? now);
+      setSeenClubs(seen);
       setShelves(Object.fromEntries(loaded));
       setProblem(null);
     } catch (e) {
@@ -113,12 +140,18 @@ export default function FriendsScreen() {
     loadFriendSort().then(setSort);
     loadViewed().then(setViewed);
   }, []);
+  const clubEntries = useMemo<ClubEntry[]>(
+    () => (clubs ? [...clubs.invites.map((invite) => ({ kind: 'invite' as const, invite })), ...clubs.clubs.map((club) => ({ kind: 'club' as const, club })), { kind: 'new' as const }] : NO_CLUBS),
+    [clubs],
+  );
+  /** The bookcases before the first friend's. */
+  const lead = IDEAS + clubEntries.length;
   const chooseSort = (next: FriendSort) => {
     setSort(next);
     saveFriendSort(next);
     loadViewed().then(setViewed);
-    // Back to the first bookcase after the ideas, where the new order starts.
-    setWalkTo({ index: IDEAS, key: Date.now() });
+    // Back to the first bookcase after the ideas and clubs, where the new order starts.
+    setWalkTo({ index: lead, key: Date.now() });
   };
 
   // When shelves were last opened only matters to "Recently viewed"; otherwise it changing doesn't redraw the hallway.
@@ -183,10 +216,12 @@ export default function FriendsScreen() {
         color: s.color,
         books: ideaBooks[s.id],
         ideas: { label: `${s.title}. ${s.about}` },
+        group: 'ideas',
       })),
     [ideaBooks],
   );
-  const hallway = useMemo<HallwayFriend[]>(() => [...ideas, ...entries.map((e) => bookcases.get(`${e.kind}:${entryUser(e).userId}`)!)], [ideas, entries, bookcases]);
+  const clubCases = useMemo<HallwayFriend[]>(() => clubEntries.map((e) => clubCase(e, seenClubs)), [clubEntries, seenClubs]);
+  const hallway = useMemo<HallwayFriend[]>(() => [...ideas, ...clubCases, ...entries.map((e) => bookcases.get(`${e.kind}:${entryUser(e).userId}`)!)], [ideas, clubCases, entries, bookcases]);
 
   // Walk to someone once they're in the hallway.
   useEffect(() => {
@@ -195,15 +230,22 @@ export default function FriendsScreen() {
     const index = entries.findIndex((e) => entryUser(e).userId.toLowerCase() === who || entryUser(e).username.toLowerCase() === who);
     if (index < 0) return;
     walkToUser.current = null;
-    setWalkTo({ index: index + IDEAS, key: Date.now() });
-  }, [entries]);
+    setWalkTo({ index: index + lead, key: Date.now() });
+  }, [entries, lead]);
 
   /** Walk to a friend's (or request's) bookcase, by its place among `entries`. */
-  const walk = useCallback((index: number) => setWalkTo({ index: index + IDEAS, key: Date.now() }), []);
+  const walk = useCallback((index: number) => setWalkTo({ index: index + lead, key: Date.now() }), [lead]);
 
   const open = (index: number) => {
     if (index < IDEAS) return openIdeas(IDEA_SHELVES[index]);
-    const e = entries[index - IDEAS];
+    const c = clubEntries[index - IDEAS];
+    if (c) {
+      if (c.kind === 'club') openClub(c.club.id);
+      else if (c.kind === 'invite') setClubInvite(c.invite);
+      else router.push('/clubs/new');
+      return;
+    }
+    const e = entries[index - lead];
     if (!e) return;
     if (e.kind === 'friend') openShelf(e.friend);
     else setAnswering(e);
@@ -212,7 +254,7 @@ export default function FriendsScreen() {
   if (status !== 'signedIn' || !account) return <SignedOut status={status} />;
 
   const frontIndex = Math.min(front, hallway.length - 1);
-  const caption = frontIndex < IDEAS ? ideaCaption(IDEA_SHELVES[frontIndex]) : entryCaption(entries[frontIndex - IDEAS]);
+  const caption = frontIndex < IDEAS ? ideaCaption(IDEA_SHELVES[frontIndex]) : frontIndex < lead ? clubCaption(clubEntries[frontIndex - IDEAS]) : entryCaption(entries[frontIndex - lead]);
 
   return (
     <View style={styles.screen}>
@@ -251,6 +293,18 @@ export default function FriendsScreen() {
         />
       </Animated.View>
 
+      <ClubInviteSheet
+        invite={clubInvite}
+        onClose={() => setClubInvite(null)}
+        onJoined={(id) => {
+          setClubInvite(null);
+          router.push({ pathname: '/clubs/[id]', params: { id } });
+        }}
+        onDeclined={() => {
+          setClubInvite(null);
+          load();
+        }}
+      />
       <RequestSheet
         entry={answering}
         onClose={() => setAnswering(null)}
@@ -479,6 +533,25 @@ function FrontCaption({ title, line, bottom, onPress }: { title: string; line: s
       <Text style={[styles.captionLine, styles.captionCentred]}>{line}</Text>
     </Pressable>
   );
+}
+
+/** A club's bookcase in the hallway, with all its books; an invitation's, or a new club's, is only a "potential" one. */
+function clubCase(e: ClubEntry, seen: Record<string, string>): HallwayFriend {
+  if (e.kind === 'new') return { key: 'club:new', name: 'New club', initial: '+', color: '#5c4a3a', books: NO_BOOKS, request: 'outgoing', group: 'clubs', ideas: { label: 'Start a book club' } };
+  const { id, name } = e.kind === 'club' ? e.club : e.invite;
+  const sign = { key: `club:${id}`, name, initial: name.slice(0, 1).toUpperCase(), color: friendColour(name), group: 'clubs' as const };
+  if (e.kind === 'invite') return { ...sign, books: NO_BOOKS, request: 'incoming', ideas: { label: `${name}, book club invitation` } };
+  const news = hasClubNews(e.club, seen);
+  return { ...sign, books: e.club.books.map(clubBookToDraw), news, ideas: { label: `${name}, book club${news ? ', new book' : ''}` } };
+}
+
+function clubCaption(e: ClubEntry): { title: string; line: string } {
+  if (e.kind === 'new') return { title: 'Start a book club', line: 'Read a book together · tap to start' };
+  if (e.kind === 'invite') return { title: e.invite.name, line: `${e.invite.invitedBy ? `${e.invite.invitedBy} invites you` : 'You’re invited'} · tap to answer` };
+  const now = currentBook(e.club);
+  const meeting = nextMeetingOf(meetingsOf(e.club));
+  const line = now ? `Reading ${now.book.title}${meeting ? ` · meeting ${meetingDay(meeting)}` : ''}` : `Book club · ${membersLine(e.club.members)}`;
+  return { title: e.club.name, line };
 }
 
 const ideaCaption = (s: IdeaShelfInfo) => ({ title: s.title, line: s.about });

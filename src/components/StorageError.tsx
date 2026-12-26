@@ -3,6 +3,7 @@ import { Component, useEffect, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
+import { OTHER_TAB } from '@/library/tabStorage';
 
 /**
  * Catches the library database failing to open, which on web happens when the browser won't give Bookie storage:
@@ -26,6 +27,8 @@ function StorageErrorScreen({ error }: { error: Error }) {
   }, []);
 
   const web = Platform.OS === 'web';
+  // A tab still running a version of Bookie from before tabs could share holds on to the library's files.
+  const otherTab = web && (error.message === OTHER_TAB || /access handle/i.test(error.message));
   const insecure = web && !window.isSecureContext;
   return (
     <View style={styles.screen}>
@@ -33,9 +36,11 @@ function StorageErrorScreen({ error }: { error: Error }) {
       <Text style={styles.body}>
         {insecure
           ? 'Bookie needs a secure (https) address to store your books on this device. Open it from its https link instead.'
-          : web
-            ? 'This browser isn’t letting Bookie store anything, which usually means it’s a private or incognito window. Open Bookie in a normal browser window instead.'
-            : 'Something went wrong opening the library on this device. Closing and reopening Bookie may help.'}
+          : otherTab
+            ? 'Bookie is open in another tab that isn’t answering. Close that tab, then try again.'
+            : web
+              ? 'This browser isn’t letting Bookie store anything, which usually means it’s a private or incognito window. Open Bookie in a normal browser window instead.'
+              : 'Something went wrong opening the library on this device. Closing and reopening Bookie may help.'}
       </Text>
       <Pressable style={styles.button} onPress={() => (web ? window.location.reload() : undefined)} disabled={!web}>
         <Text style={styles.buttonText}>{web ? 'Try again' : 'Close and reopen Bookie'}</Text>

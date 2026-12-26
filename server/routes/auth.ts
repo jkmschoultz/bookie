@@ -130,8 +130,8 @@ export async function signOut(ctx: Ctx): Promise<Response> {
   return signedOut(ctx);
 }
 
-/** Add a password to an account (e.g. one made with a passkey), or change it. Changing needs the current one. */
-export async function setPassword(ctx: Ctx, userId: string): Promise<Response> {
+/** Add a password to an account (e.g. one made with a passkey), or change it. Changing needs the current one, and signs out every other device. */
+export async function setPassword(ctx: Ctx, userId: string, sessionId: string): Promise<Response> {
   const body = await readJson(ctx.request);
   const password = checkPassword(body.password);
   const stored = await ctx.db.prepare('SELECT hash, salt, iterations FROM password_credentials WHERE user_id = ?').bind(userId).first<PasswordHash>();
@@ -146,6 +146,7 @@ export async function setPassword(ctx: Ctx, userId: string): Promise<Response> {
   // A first password comes with a recovery code, for when it's forgotten.
   const recovery = stored ? null : await newRecoveryCode(ctx, userId);
   if (recovery) statements.push(recovery.statement);
+  else statements.push(ctx.db.prepare('DELETE FROM sessions WHERE user_id = ? AND id <> ?').bind(userId, sessionId));
   await ctx.db.batch(statements);
   return json({ account: await accountSummary(ctx, userId), ...(recovery ? { recoveryCode: recovery.code } : {}) });
 }

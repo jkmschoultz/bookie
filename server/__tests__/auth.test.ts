@@ -273,3 +273,22 @@ describe('passkeys', () => {
     expect(res.body.error).toBe('unknown_passkey');
   });
 });
+
+describe('changing a password', () => {
+  it('signs out every other device, and only when there was one to change', async () => {
+    const { call, signUp } = testApi();
+    const { token } = await signUp('ann', 'the first password');
+    const other = (await call('POST', '/api/auth/password/signin', { username: 'ann', password: 'the first password' })).body;
+    const bob = await signUp('bob');
+    expect((await call('POST', '/api/account/password', { password: 'the second password', currentPassword: 'the first password' }, { token })).status).toBe(200);
+    expect((await call('GET', '/api/account', undefined, { token })).status).toBe(200);
+    expect((await call('GET', '/api/account', undefined, { token: other.accessToken })).status).toBe(401);
+    expect((await call('POST', '/api/auth/refresh', { refreshToken: other.refreshToken })).status).toBe(401);
+    expect((await call('GET', '/api/account', undefined, { token: bob.token })).status).toBe(200);
+  });
+});
+
+it('answers a malformed address instead of failing', async () => {
+  const { call } = testApi();
+  expect((await call('GET', '/api/clubs/%E0%A4%A')).status).toBe(400);
+});

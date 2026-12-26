@@ -8,7 +8,7 @@ const CHUNKY = exampleBook({ id: -13, title: 'War and Peace', author: 'Tolstoy',
 export function SizeExample() {
   return (
     <TourShelf
-      height={216}
+      height={208}
       label="Example shelf: a short, thin book, a middling one, and a tall, thick one"
       slots={[
         { books: [SLIM], caption: 'Short, slim' },

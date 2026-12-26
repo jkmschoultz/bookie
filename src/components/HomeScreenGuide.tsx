@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { phoneBrowser } from '@/library/bringBooks';
 import { canInstall, onInstallChange, promptInstall } from '@/library/installPrompt';
 
 const ICON = '#e8e2d8';
@@ -91,8 +92,9 @@ interface GuideStep {
   shot: ReactNode;
 }
 
-const GUIDES: { name: string; steps: GuideStep[] }[] = [
+const GUIDES: { phone: 'apple' | 'android'; name: string; steps: GuideStep[] }[] = [
   {
+    phone: 'apple',
     name: 'iPhone or iPad (Safari)',
     steps: [
       {
@@ -122,6 +124,7 @@ const GUIDES: { name: string; steps: GuideStep[] }[] = [
     ],
   },
   {
+    phone: 'android',
     name: 'Android (Chrome)',
     steps: [
       {
@@ -152,8 +155,9 @@ const GUIDES: { name: string; steps: GuideStep[] }[] = [
   },
 ];
 
-/** Install button (where the browser allows it) and a how-to with pictures for putting the web app on a phone's home screen. Web only. */
-export function HomeScreenGuide() {
+/** Install button (where the browser allows it) and a how-to with pictures for putting the web app on a phone's home screen. `thisPhone` leaves out the steps for other phones. Web only. */
+export function HomeScreenGuide({ thisPhone }: { thisPhone?: boolean }) {
+  const phone = thisPhone ? phoneBrowser() : null;
   // Chrome can do it for you with one tap. Where it can't (Safari), only the steps below are shown.
   const installable = useSyncExternalStore(onInstallChange, canInstall);
 
@@ -164,7 +168,7 @@ export function HomeScreenGuide() {
           <Text style={styles.installText}>Add Bookie to my home screen</Text>
         </Pressable>
       )}
-      {GUIDES.map((g) => (
+      {GUIDES.filter((g) => !phone || g.phone === phone).map((g) => (
         <View key={g.name} style={styles.card}>
           <Text style={styles.name}>{g.name}</Text>
           {g.steps.map((s, i) => (

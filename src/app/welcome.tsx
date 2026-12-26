@@ -3,8 +3,8 @@ import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SupportNote } from '@/components/SupportNote';
-import { TOUR_STEPS, inBrowserTab } from '@/components/tourSteps';
+import { PageStateContext } from '@/components/PageState';
+import { TOUR_STEPS, inPhoneBrowser } from '@/components/tourSteps';
 import { Colors, Fonts } from '@/constants/theme';
 import { markOnboardingSeen, tourSteps } from '@/library/onboarding';
 
@@ -16,9 +16,9 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { since } = useLocalSearchParams<{ since?: string }>();
   const { steps, whatsNew } = useMemo(() => {
-    const web = inBrowserTab();
-    const fresh = since ? tourSteps(TOUR_STEPS, Number(since), { web }) : [];
-    return fresh.length ? { steps: fresh, whatsNew: true } : { steps: tourSteps(TOUR_STEPS, null, { web }), whatsNew: false };
+    const phoneBrowser = inPhoneBrowser();
+    const fresh = since ? tourSteps(TOUR_STEPS, Number(since), { phoneBrowser }) : [];
+    return fresh.length ? { steps: fresh, whatsNew: true } : { steps: tourSteps(TOUR_STEPS, null, { phoneBrowser }), whatsNew: false };
   }, [since]);
   const [index, setIndex] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -62,8 +62,10 @@ export default function WelcomeScreen() {
             {steps.map((step, i) => (
               <ScrollView key={step.title} alwaysBounceVertical style={{ width, height }} contentContainerStyle={styles.content}>
                 <View style={styles.step}>
-                  <Text style={styles.icon}>{step.icon}</Text>
-                  <Text style={styles.title}>{step.title}</Text>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.icon}>{step.icon}</Text>
+                    <Text style={styles.title}>{step.title}</Text>
+                  </View>
                   {step.points.map((p) => (
                     <View key={p} style={styles.point}>
                       <Text style={styles.bullet}>•</Text>
@@ -71,18 +73,9 @@ export default function WelcomeScreen() {
                     </View>
                   ))}
 
-                  {step.visual}
+                  <PageStateContext.Provider value={{ reached: i <= index + 1, current: i === index }}>{step.visual}</PageStateContext.Provider>
 
-                  {!whatsNew && i === steps.length - 1 && (
-                    <View style={styles.devNote}>
-                      <Text style={styles.devTitle}>🚧 Still in development</Text>
-                      <Text style={styles.devBody}>
-                        Bookie is an early prototype. Things may change, and you may run into bugs or rough edges along the way. Thanks for
-                        trying it out, and do share anything that breaks or feels off.
-                      </Text>
-                    </View>
-                  )}
-                  {!whatsNew && i === steps.length - 1 && <SupportNote />}
+                  {!whatsNew && i === steps.length - 1 && <Text style={styles.early}>Early prototype: expect a few rough edges.</Text>}
                 </View>
               </ScrollView>
             ))}
@@ -124,24 +117,15 @@ const styles = StyleSheet.create({
   hintRow: { height: 28, justifyContent: 'center', alignItems: 'center' },
   hint: { color: Colors.textMuted, fontSize: 13 },
   skip: { color: Colors.textMuted, fontSize: 15, fontWeight: '600' },
-  content: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
-  step: { gap: 14, maxWidth: 480, width: '100%', alignSelf: 'center', paddingHorizontal: 24 },
-  icon: { fontSize: 44, color: Colors.accent, marginBottom: 4 },
-  title: { color: Colors.text, fontSize: 28, fontFamily: Fonts.serif, fontWeight: '700', marginBottom: 6 },
+  content: { flexGrow: 1, justifyContent: 'center', paddingVertical: 12 },
+  step: { gap: 12, maxWidth: 480, width: '100%', alignSelf: 'center', paddingHorizontal: 24 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
+  icon: { fontSize: 32, color: Colors.accent },
+  title: { flex: 1, color: Colors.text, fontSize: 26, fontFamily: Fonts.serif, fontWeight: '700' },
   point: { flexDirection: 'row', gap: 10 },
   bullet: { color: Colors.accent, fontSize: 16, lineHeight: 23 },
   pointText: { flex: 1, color: Colors.textMuted, fontSize: 16, lineHeight: 23 },
-  devNote: {
-    marginTop: 14,
-    padding: 16,
-    gap: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.accent,
-    backgroundColor: Colors.surface,
-  },
-  devTitle: { color: Colors.accent, fontSize: 16, fontWeight: '700' },
-  devBody: { color: Colors.text, fontSize: 15, lineHeight: 22 },
+  early: { color: Colors.textMuted, fontSize: 13, textAlign: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 18 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.border },
   dotActive: { backgroundColor: Colors.accent, width: 20 },

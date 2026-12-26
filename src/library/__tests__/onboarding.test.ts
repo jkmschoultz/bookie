@@ -1,12 +1,9 @@
 import {
   markOnboardingSeen,
-  markWhatsToComeSeen,
   seenTourVersion,
-  shouldShowWhatsToCome,
   TOUR_VERSION,
   tourSteps,
   whatsNewMessage,
-  whatsToComeSeen,
   type TourStepInfo,
 } from '../onboarding';
 
@@ -44,26 +41,26 @@ describe('seenTourVersion', () => {
 });
 
 describe('tourSteps', () => {
-  const step = (name: string, since: number, webOnly?: boolean) => ({ name, since, webOnly });
+  const step = (name: string, since: number, phoneBrowserOnly?: boolean) => ({ name, since, phoneBrowserOnly });
   const STEPS = [step('welcome', 1), step('ownership', 2), step('home screen', 3, true), step('spines', 4), step('backup', 1)];
   const names = (steps: (TourStepInfo & { name: string })[]) => steps.map((s) => s.name);
 
   it('shows the whole tour, in order, to someone who has never seen it', () => {
-    expect(names(tourSteps(STEPS, null, { web: true }))).toEqual(['welcome', 'ownership', 'home screen', 'spines', 'backup']);
+    expect(names(tourSteps(STEPS, null, { phoneBrowser: true }))).toEqual(['welcome', 'ownership', 'home screen', 'spines', 'backup']);
   });
 
   it('shows only what was added or changed since the version someone saw', () => {
-    expect(names(tourSteps(STEPS, 3, { web: true }))).toEqual(['spines']);
-    expect(names(tourSteps(STEPS, 1, { web: true }))).toEqual(['ownership', 'home screen', 'spines']);
+    expect(names(tourSteps(STEPS, 3, { phoneBrowser: true }))).toEqual(['spines']);
+    expect(names(tourSteps(STEPS, 1, { phoneBrowser: true }))).toEqual(['ownership', 'home screen', 'spines']);
   });
 
   it('shows nothing to someone who has seen the latest tour', () => {
-    expect(tourSteps(STEPS, 4, { web: true })).toEqual([]);
+    expect(tourSteps(STEPS, 4, { phoneBrowser: true })).toEqual([]);
   });
 
-  it('leaves out browser-only steps outside a browser tab, even when they are new', () => {
-    expect(names(tourSteps(STEPS, null, { web: false }))).toEqual(['welcome', 'ownership', 'spines', 'backup']);
-    expect(tourSteps([step('home screen', 3, true)], 2, { web: false })).toEqual([]);
+  it('leaves out the home-screen step outside a phone’s browser, even when they are new', () => {
+    expect(names(tourSteps(STEPS, null, { phoneBrowser: false }))).toEqual(['welcome', 'ownership', 'spines', 'backup']);
+    expect(tourSteps([step('home screen', 3, true)], 2, { phoneBrowser: false })).toEqual([]);
   });
 });
 
@@ -80,63 +77,5 @@ describe('whatsNewMessage', () => {
     expect(whatsNewMessage([{ title: 'Books you own' }, { title: 'Keep it on your home screen' }, { title: 'What the spines mean' }])).toBe(
       'The welcome tour has 3 new things in it. Want a look?',
     );
-  });
-});
-
-describe('recordAppOpen', () => {
-  // Each launch starts with a fresh copy of the module, as the app does.
-  const launch = () => {
-    let mod!: typeof import('../onboarding');
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      mod = require('../onboarding');
-    });
-    return mod.recordAppOpen;
-  };
-
-  it('counts the first open as 1', async () => {
-    expect(await launch()()).toBe(1);
-  });
-
-  it('counts each launch once, however often it is asked', async () => {
-    const record = launch();
-    expect(await record()).toBe(1);
-    expect(await record()).toBe(1);
-    expect(await launch()()).toBe(2);
-    expect(await launch()()).toBe(3);
-  });
-});
-
-describe('shouldShowWhatsToCome', () => {
-  const ready = { opens: 3, books: 1, seen: false, tourOffered: false };
-
-  it('shows from the third open to someone with a book', () => {
-    expect(shouldShowWhatsToCome(ready)).toBe(true);
-    expect(shouldShowWhatsToCome({ ...ready, opens: 7 })).toBe(true);
-  });
-
-  it('waits until the third open', () => {
-    expect(shouldShowWhatsToCome({ ...ready, opens: 1 })).toBe(false);
-    expect(shouldShowWhatsToCome({ ...ready, opens: 2 })).toBe(false);
-  });
-
-  it('waits until there is at least one book', () => {
-    expect(shouldShowWhatsToCome({ ...ready, books: 0 })).toBe(false);
-  });
-
-  it('never shows again once it has been seen', () => {
-    expect(shouldShowWhatsToCome({ ...ready, seen: true })).toBe(false);
-  });
-
-  it('stays out of the way of the welcome tour and its "What\'s new"', () => {
-    expect(shouldShowWhatsToCome({ ...ready, tourOffered: true })).toBe(false);
-  });
-});
-
-describe('whatsToComeSeen', () => {
-  it('is false until it has been shown or closed, then true', async () => {
-    expect(await whatsToComeSeen()).toBe(false);
-    await markWhatsToComeSeen();
-    expect(await whatsToComeSeen()).toBe(true);
   });
 });

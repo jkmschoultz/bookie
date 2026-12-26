@@ -1,26 +1,13 @@
+import { duplicateKey } from '@shared/books';
 import type { Book, NewBook, ReadStatus } from '@/types';
+
+export { duplicateKey };
 
 /** One set of duplicates: the copy that stays, what to change on it, and the copies to remove. */
 export interface DuplicateMerge {
   keep: Book;
   patch: Partial<NewBook>;
   remove: Book[];
-}
-
-/** Lowercase, no accents, "&" as "and", punctuation as spaces. */
-function normalise(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-/** Same title and first author. Spaces are dropped from the author so "J.R.R." matches "J. R. R.". */
-export function duplicateKey(book: Pick<Book, 'title' | 'authors'>): string {
-  return `${normalise(book.title)}|${normalise(book.authors[0] ?? '').replace(/ /g, '')}`;
 }
 
 /** Your copy of a book, if it's in the library already: the same ISBN, or the same title and first author. */

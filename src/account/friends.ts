@@ -25,16 +25,19 @@ export interface FriendLists {
   friends: Friend[];
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
+  /** Book club invitations waiting for your answer. */
+  clubInvites?: number;
 }
 
 /** For the badge on the Friends button. */
 export interface FriendBadge {
+  /** Friend requests and book club invitations waiting. */
   requests: number;
   /** Friends with news you haven't seen. */
   updated: number;
 }
 export const NO_BADGE: FriendBadge = { requests: 0, updated: 0 };
-export const friendBadgeOf = (lists: FriendLists): FriendBadge => ({ requests: lists.incoming.length, updated: lists.friends.filter((f) => (f.unseen ?? 0) > 0).length });
+export const friendBadgeOf = (lists: FriendLists): FriendBadge => ({ requests: lists.incoming.length + (lists.clubInvites ?? 0), updated: lists.friends.filter((f) => (f.unseen ?? 0) > 0).length });
 
 /** One piece of a friend's news. `title` is null for "added N books" (`count`). */
 export interface FriendNews {

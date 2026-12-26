@@ -6,7 +6,9 @@ import * as repo from '@/db/books';
 import { deleteCoverPhotos } from '@/services/files';
 import type { Book, NewBook, ReadStatus } from '@/types';
 
+import { onOtherTab, tellOtherTabs } from './otherTabs';
 import type { DuplicateMerge } from './duplicates';
+import { keepLibrary } from './keepLibrary';
 import { applyChanges } from './mergeBooks';
 import { statusPatch } from './status';
 import { useCoverPalettes } from './useCoverPalettes';
@@ -29,6 +31,12 @@ interface Library {
   reload: () => Promise<void>;
 }
 
+/** The library changed in this tab: sync it, and show it in the others. */
+function changed() {
+  notifyLocalChange();
+  tellOtherTabs('books');
+}
+
 const LibraryContext = createContext<Library | null>(null);
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
@@ -40,9 +48,14 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     latest.current = books;
   }, [books]);
 
+  const read = useCallback(async () => setBooks(await repo.getAllBooks(db)), [db]);
   const reload = useCallback(async () => {
-    setBooks(await repo.getAllBooks(db));
-  }, [db]);
+    tellOtherTabs('books');
+    await read();
+  }, [read]);
+
+  // Another browser tab changed the library.
+  useEffect(() => onOtherTab('books', read), [read]);
 
   useEffect(() => {
     repo.getAllBooks(db).then((all) => {
@@ -51,11 +64,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     });
   }, [db]);
 
+  // Once there's something to lose, and not on a first visit: some browsers ask the user.
+  const hasBooks = books.length > 0;
+  useEffect(() => {
+    if (hasBooks) keepLibrary();
+  }, [hasBooks]);
+
   const addBook = useCallback(
     async (book: NewBook) => {
       const saved = await repo.insertBook(db, book);
       setBooks((prev) => [...prev, saved]);
-      notifyLocalChange();
+      changed();
       return saved;
     },
     [db],
@@ -65,7 +84,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     async (list: NewBook[]) => {
       const saved = await repo.insertBooks(db, list);
       setBooks((prev) => [...prev, ...saved]);
-      notifyLocalChange();
+      changed();
       return saved;
     },
     [db],
@@ -78,7 +97,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       if (current && patch.coverUrl !== undefined && patch.coverUrl !== current.coverUrl) patch = { ...patch, coverPalette: null };
       const saved = await repo.updateBook(db, id, patch);
       setBooks((prev) => applyChanges(prev, new Map([[id, saved]])));
-      notifyLocalChange();
+      changed();
     },
     [db],
   );
@@ -87,7 +106,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     async (id: number) => {
       await repo.deleteBook(db, id);
       setBooks((prev) => prev.filter((b) => b.id !== id));
-      notifyLocalChange();
+      changed();
     },
     [db],
   );
@@ -101,7 +120,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         await repo.deleteBooks(db, ids);
       });
       setBooks((prev) => applyChanges(prev, saved, new Set(ids)));
-      notifyLocalChange();
+      changed();
       return ids.length;
     },
     [db],
@@ -111,7 +130,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     await repo.deleteAllBooks(db);
     deleteCoverPhotos();
     setBooks([]);
-    notifyLocalChange();
+    changed();
   }, [db]);
 
   useCoverPalettes(books, latest, updateBook);

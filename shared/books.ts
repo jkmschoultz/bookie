@@ -87,3 +87,19 @@ export function splitBook(book: NewBook): { shared: FriendBook; personal: Pick<N
   const personal = Object.fromEntries(PRIVATE_FIELDS.map((k) => [k, book[k]])) as Pick<NewBook, (typeof PRIVATE_FIELDS)[number]>;
   return { shared, personal };
 }
+
+/** Lowercase, no accents, "&" as "and", punctuation as spaces. */
+function normalise(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Same title and first author. Spaces are dropped from the author so "J.R.R." matches "J. R. R.". */
+export function duplicateKey(book: Pick<NewBook, 'title' | 'authors'>): string {
+  return `${normalise(book.title)}|${normalise(book.authors[0] ?? '').replace(/ /g, '')}`;
+}

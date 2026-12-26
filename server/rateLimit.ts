@@ -14,8 +14,8 @@ export interface Limit {
  * Sign-in limits end up counting failed attempts only, so nobody can lock someone out by sending a few requests with
  * their username: the strict limit is per username *and* address; per username alone it's much looser, and per address
  * it stops one machine trying many usernames. Each attempt is counted up front (so requests sent in parallel can't
- * slip past the limit) and given back when it succeeds (see take and giveBack). Sign-ups, passkey prompts and friend
- * requests count every attempt.
+ * slip past the limit) and given back when it succeeds (see take and giveBack). Sign-ups, passkey prompts, friend
+ * requests and what's added to clubs count every attempt.
  */
 export const LIMITS = {
   signinUserIp: { name: 'signin-user-ip', max: 10, windowMs: 15 * 60 * 1000 },
@@ -27,6 +27,11 @@ export const LIMITS = {
   passkeyIp: { name: 'passkey-ip', max: 60, windowMs: 15 * 60 * 1000 },
   signupIp: { name: 'signup-ip', max: 10, windowMs: 60 * 60 * 1000 },
   friendRequests: { name: 'friend-requests', max: 30, windowMs: 24 * 60 * 60 * 1000 },
+  ideaLikes: { name: 'idea-likes', max: 40, windowMs: 24 * 60 * 60 * 1000 },
+  notify: { name: 'notify', max: 20, windowMs: 24 * 60 * 60 * 1000 },
+  clubsMade: { name: 'clubs-made', max: 10, windowMs: 24 * 60 * 60 * 1000 },
+  clubInvites: { name: 'club-invites', max: 60, windowMs: 24 * 60 * 60 * 1000 },
+  clubBooks: { name: 'club-books', max: 100, windowMs: 24 * 60 * 60 * 1000 },
 } satisfies Record<string, Limit>;
 
 /** The longest window: rows older than this are finished with. */

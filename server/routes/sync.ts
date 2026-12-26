@@ -1,6 +1,6 @@
 import { splitBook, wins, type SyncBook } from '../../shared/books';
 import type { Ctx } from '../context';
-import { badRequest, json, readJson } from '../http';
+import { ApiError, badRequest, json, readJson } from '../http';
 import { syncChanges } from '../validate';
 import { activityStatements, type StoredBook } from './activity';
 
@@ -16,6 +16,11 @@ import { activityStatements, type StoredBook } from './activity';
 
 export const MAX_CHANGES = 200;
 export const PAGE = 500;
+/** About how much one account's books may take up: some 25,000 ordinary books. Shrinking an account always works. */
+export const MAX_STORED = 20_000_000;
+
+/** SQL: what some books take up (users.stored_bytes). */
+const SIZE = '100 + length(data) + length(private_data)';
 
 interface BookRow {
   id: string;
@@ -45,13 +50,16 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
   let lost: string[] = [];
   if (changes.length) {
     const ids = JSON.stringify(changes.map((c) => c.id));
-    const { results: current } = await ctx.db
-      .prepare(
-        `SELECT id, updated_at, deleted_at, json_extract(data, '$.status') AS status, (SELECT shelf_visible FROM users WHERE id = ?1) AS visible
-         FROM books WHERE user_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
-      )
-      .bind(userId, ids)
-      .all<{ id: string; updated_at: number; deleted_at: number | null; status: string | null; visible: number }>();
+    const [user, { results: current }] = await Promise.all([
+      ctx.db.prepare('SELECT shelf_visible, stored_bytes FROM users WHERE id = ?').bind(userId).first<{ shelf_visible: number; stored_bytes: number }>(),
+      ctx.db
+        .prepare(
+          `SELECT id, updated_at, deleted_at, json_extract(data, '$.status') AS status, ${SIZE} AS size
+           FROM books WHERE user_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
+        )
+        .bind(userId, ids)
+        .all<{ id: string; updated_at: number; deleted_at: number | null; status: string | null; size: number }>(),
+    ]);
     const stored = new Map<string, StoredBook>(current.map((r) => [r.id, { updatedAt: r.updated_at, deleted: r.deleted_at != null, status: r.status }]));
     const winners = changes.filter((c) => wins(c, stored.get(c.id)));
     lost = changes.filter((c) => !wins(c, stored.get(c.id))).map((c) => c.id);
@@ -60,14 +68,18 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
         const { shared, personal } = c.book ? splitBook(c.book) : { shared: {}, personal: {} };
         return { id: c.id, data: JSON.stringify(shared), personal: JSON.stringify(personal), updatedAt: c.updatedAt, deletedAt: c.deletedAt };
       });
+      const winning = new Set(rows.map((r) => r.id));
+      const before = current.reduce((n, r) => n + (winning.has(r.id) ? r.size : 0), 0);
+      const after = rows.reduce((n, r) => n + 100 + r.data.length + r.personal.length, 0);
+      if (after > before && (user?.stored_bytes ?? 0) - before + after > MAX_STORED)
+        throw new ApiError(413, 'account_full', 'Your account is full, so new changes stay on this device. Removing books or long notes makes room.');
+      const written = JSON.stringify([...winning]);
+      const sizeOfWritten = `(SELECT COALESCE(SUM(${SIZE}), 0) FROM books WHERE user_id = ?1 AND id IN (SELECT value FROM json_each(?2)))`;
       // Number them after the user's last seq, and store them, in one transaction. The WHERE keeps a newer version that
       // arrived from another device between the read above and this write.
-      const visible = current.length
-        ? !!current[0].visible
-        : !!(await ctx.db.prepare('SELECT shelf_visible FROM users WHERE id = ?').bind(userId).first<{ shelf_visible: number }>())?.shelf_visible;
       await ctx.db.batch([
-        ...activityStatements(ctx, userId, winners, stored, { bulk, visible }),
-        ctx.db.prepare('UPDATE users SET seq = seq + ? WHERE id = ?').bind(rows.length, userId),
+        ...activityStatements(ctx, userId, winners, stored, { bulk, visible: !!user?.shelf_visible }),
+        ctx.db.prepare(`UPDATE users SET seq = seq + ?3, stored_bytes = MAX(stored_bytes - ${sizeOfWritten}, 0) WHERE id = ?1`).bind(userId, written, rows.length),
         ctx.db
           .prepare(
             `INSERT INTO books (user_id, id, data, private_data, updated_at, deleted_at, seq)
@@ -81,6 +93,7 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
              WHERE excluded.updated_at > books.updated_at`,
           )
           .bind(userId, rows.length, JSON.stringify(rows)),
+        ctx.db.prepare(`UPDATE users SET stored_bytes = stored_bytes + ${sizeOfWritten} WHERE id = ?1`).bind(userId, written),
       ]);
     }
   }

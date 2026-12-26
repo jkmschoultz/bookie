@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { router, useIsFocused } from 'expo-router';
+import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,22 +14,20 @@ import { MovedBanner } from '@/components/MovedBanner';
 import { QuickActions } from '@/components/QuickActions';
 import { SettingsGlyph } from '@/components/SettingsGlyph';
 import { NoMatch, SortBar } from '@/components/SortBar';
+import { SupportPrompt } from '@/components/SupportPrompt';
 import { Bookcase } from '@/components/shelf/Bookcase';
-import { TOUR_STEPS, inBrowserTab } from '@/components/tourSteps';
+import { TOUR_STEPS, inPhoneBrowser } from '@/components/tourSteps';
 import { Colors, Fonts } from '@/constants/theme';
 import { PULL_OUT_MS, useBookFlight, type SpineRect } from '@/library/bookFlight';
 import { useLibrary } from '@/library/LibraryProvider';
 import {
   markOnboardingSeen,
-  markWhatsToComeSeen,
-  recordAppOpen,
   seenTourVersion,
-  shouldShowWhatsToCome,
   tourSteps,
   whatsNewMessage,
-  whatsToComeSeen,
 } from '@/library/onboarding';
 import { sampleBooks } from '@/library/sampleBooks';
+import { supportPromptDue } from '@/library/supportPrompt';
 import { filterBooks } from '@/shelf/filter';
 import { useUi } from '@/store/uiStore';
 import type { Book } from '@/types';
@@ -49,23 +47,18 @@ export default function BookshelfScreen() {
   // Typing stays quick on a big library: the shelf catches up with the search box.
   const search = useDeferredValue(shelfSearch);
   const [actionBook, setActionBook] = useState<Book | null>(null);
+  const [askSupport, setAskSupport] = useState(false);
   const { friendBadge } = useAccount();
   const badge = friendBadge.requests + friendBadge.updated;
-
-  // Read once the checks below are done, so "What's to come" never opens over another screen or sheet.
-  const focused = useIsFocused();
-  const now = useRef({ focused, books: books.length });
-  useEffect(() => {
-    now.current = { focused, books: books.length };
-  }, [focused, books.length]);
 
   useEffect(() => {
     if (!loaded) return;
     SplashScreen.hideAsync();
     (async () => {
-      const opens = await recordAppOpen();
+      // Checked every time, since the first check starts its clock.
+      const askDue = await supportPromptDue().catch(() => false);
       const seen = await seenTourVersion();
-      const fresh = seen == null ? [] : tourSteps(TOUR_STEPS, seen, { web: inBrowserTab() });
+      const fresh = seen == null ? [] : tourSteps(TOUR_STEPS, seen, { phoneBrowser: inPhoneBrowser() });
       if (seen == null) router.push('/welcome');
       else if (fresh.length) {
         // Asked once per tour version, whichever way they answer.
@@ -74,12 +67,7 @@ export default function BookshelfScreen() {
           { text: 'Not now', style: 'cancel' },
           { text: 'Show me', onPress: () => router.push({ pathname: '/welcome', params: { since: String(seen) } }) },
         ]);
-      }
-      const tourOffered = seen == null || fresh.length > 0;
-      if (!shouldShowWhatsToCome({ opens, books: now.current.books, seen: await whatsToComeSeen(), tourOffered }) || !now.current.focused) return;
-      // Shown once, however it's closed.
-      await markWhatsToComeSeen();
-      router.push('/whats-to-come');
+      } else setAskSupport(askDue);
     })();
   }, [loaded]);
 
@@ -166,6 +154,8 @@ export default function BookshelfScreen() {
           />
         </>
       )}
+
+      {askSupport && books.length > 0 && <SupportPrompt bottomInset={insets.bottom} onClose={() => setAskSupport(false)} />}
 
       <QuickActions book={actionBook} onClose={() => setActionBook(null)} onOpen={openBook} />
     </View>

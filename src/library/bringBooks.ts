@@ -20,6 +20,13 @@ export function isStandalone(): boolean {
   );
 }
 
+/** Whose phone or tablet browser this is, for how to add Bookie to its home screen; null on a computer or in the phone app. */
+export function phoneBrowser(): 'apple' | 'android' | null {
+  if (Platform.OS !== 'web') return null;
+  if (isAppleTouchDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0)) return 'apple';
+  return /Android/i.test(navigator.userAgent) ? 'android' : null;
+}
+
 /** Whether this is the iPhone or iPad home-screen app, with its own library apart from Safari's. Web only. */
 export function isAppleHomeScreenApp(): boolean {
   return Platform.OS === 'web' && isStandalone() && isAppleTouchDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0);
