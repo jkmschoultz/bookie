@@ -1,6 +1,6 @@
 import { makeBook } from '@/test/makeBook';
 
-import { authorSurname, combineRanges, groupBooks, sortableTitle, type ShelfGroup } from '../grouping';
+import { authorSurname, combineRanges, groupBooks, sortableTitle, splitFullDecades, type ShelfGroup } from '../grouping';
 
 const labels = (groups: { label: string }[]) => groups.map((g) => g.label);
 const titles = (books: { title: string }[]) => books.map((b) => b.title);
@@ -181,5 +181,13 @@ describe('combineRanges', () => {
     const books = [2015, 2011, 1999, 1994, 1988, 1972, 1965, 1961].map((y) => makeBook({ publishedYear: y }));
     const ranges = combineRanges(groupBooks(books, 'published'), 40, widthOf);
     expect(ranges.map((g) => g.label)).toEqual(['1990s–2010s', '1960s–1980s']);
+  });
+
+  it('splits a decade into years only when it has too many books for a shelf', () => {
+    const books = [...Array(5).fill(2025), 2024, 2023, 2022, 2021, 2020, 2015, 2011, 1999].map((y) => makeBook({ publishedYear: y }));
+    const shelves = (room: number) => combineRanges(splitFullDecades(groupBooks(books, 'published'), room, widthOf), room, widthOf).map((g) => g.label);
+    // Ten books from the 2020s, on shelves that hold five, and ten.
+    expect(shelves(50)).toEqual(['2025', '2020–2024', '1990s–2010s']);
+    expect(shelves(100)).toEqual(['1990s–2020s']);
   });
 });
