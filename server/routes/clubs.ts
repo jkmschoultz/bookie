@@ -23,6 +23,7 @@ import type { Statement } from '../db';
 import { ApiError, badRequest, json, notFound, readJson, str } from '../http';
 import { hit, LIMITS } from '../rateLimit';
 import { book as checkedBook, day } from '../validate';
+import { notifyClubInvite } from './notifications';
 
 /**
  * Book clubs: a few people reading one book at a time. You get in by accepting a friend's invitation or by opening an
@@ -241,7 +242,7 @@ export async function inviteFriend(ctx: Ctx, userId: string): Promise<Response> 
     .first();
   if (!friends) throw notFound('You can only invite your friends this way. Send anyone else the link.');
   await hit(ctx.db, LIMITS.clubInvites, userId, ctx.now);
-  await ctx.db
+  const { meta } = await ctx.db
     .prepare(
       `INSERT INTO club_members (club_id, user_id, status, invited_by, created_at)
        SELECT ?1, ?2, 'invited', ?3, ?4 WHERE (SELECT COUNT(*) FROM club_members WHERE club_id = ?1) < ${CLUB_MEMBERS_MAX}
@@ -250,6 +251,7 @@ export async function inviteFriend(ctx: Ctx, userId: string): Promise<Response> 
     .bind(club.id, friendId, userId, ctx.now)
     .run();
   if (!(await membership(ctx, club.id, friendId))) throw full();
+  if (meta.changes) notifyClubInvite(ctx, userId, friendId, club);
   return json({ ok: true }, 201);
 }
 

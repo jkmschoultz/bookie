@@ -11,6 +11,7 @@ import { alert } from '@/components/alert';
 import { BringBooksNote } from '@/components/BringBooksNote';
 import { FriendsIcon } from '@/components/FriendsIcon';
 import { MovedBanner } from '@/components/MovedBanner';
+import { NotificationsNote } from '@/components/NotificationsNote';
 import { QuickActions } from '@/components/QuickActions';
 import { SettingsGlyph } from '@/components/SettingsGlyph';
 import { NoMatch, SortBar } from '@/components/SortBar';
@@ -141,6 +142,7 @@ export default function BookshelfScreen() {
         <EmptyLibrary onSample={() => addBooks(sampleBooks())} />
       ) : (
         <>
+          <NotificationsNote />
           <SortBar />
           <Bookcase
             books={visible}

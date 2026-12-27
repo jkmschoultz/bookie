@@ -14,6 +14,7 @@ import { api, apiAvailable, ApiError, forgetSession, publicApi, refreshSession, 
 import { linkStep } from './linking';
 import { onLocalChange } from './localChanges';
 import { createPasskey, passkeysSupported, presentPasskey } from './passkeys';
+import { forgetPush, keepPush } from './push';
 import { loadSaved, NOTHING_SAVED, storeSaved, type Saved } from './saved';
 import { syncLibrary } from './sync';
 import { CLIENT, loadRefreshToken } from './tokens';
@@ -149,6 +150,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const signedOutHere = useCallback(async () => {
     await forgetSession();
+    await forgetPush();
     setPendingLink(null);
     await save({ account: null });
     setOffline(false);
@@ -225,6 +227,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setOffline(false);
       setStatus('signedIn');
       refreshFriendBadge();
+      keepPush();
       const books = await repo.countSyncable(db);
       const step = linkStep({ linkedUserId: s.linkedUserId, accountId: account.id, localBooks: books, newAccount });
       if (step === 'sync') runSync();
@@ -362,6 +365,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       deleteAccount: async () => {
         await api('DELETE', '/api/account');
         await forgetSession();
+        await forgetPush();
         // The library stays on this device, no longer linked to any account.
         await save({ ...NOTHING_SAVED });
         await repo.purgeTombstones(db, true);

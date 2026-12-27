@@ -100,6 +100,17 @@ Accounts are optional: without one, nothing leaves the device. With one, the lib
 
 **Book clubs** (`server/routes/clubs.ts`, `shared/clubs.ts`). Clubs live only in the account's database, apart from the library sync, so they need a connection. People get in by accepting a friend's invitation or by opening an invite link (`/join/<code>`): there's one link per club, it lasts up to 7 days, and it stops working when it's replaced or a member is removed. A club has room for 20 people and 200 books. Members may be strangers, so they see each other's names only (never a shelf) and, from those who chose to share it, where they stand with the club's books: that's worked out when asked for, by matching the book (ISBN, or title and first author) with the copies on members' synced shelves. Covers in a club come only from Open Library or Google Books. When the person who runs a club leaves, it passes to the longest-standing member; the last one out closes it.
 
+**Notifications** (`server/routes/notifications.ts`, `server/webPush.ts`, `public/sw.js`). Settings → Notifications turns them on for a device, once signed in, and so does a card on the bookshelf (`src/components/NotificationsNote.tsx`) that's shown until they're on or it's dismissed: friend requests (and accepted ones), club invitations, and a friend starting, finishing or adding books. Each kind has its own switch, for all of a person's devices (`users.notify_off`). They're standard web push, encrypted for the one browser they go to, sent after the request that caused them has been answered. On an iPhone or iPad they need iOS 16.4 and Bookie on the home screen, so Safari shows how to add it instead; other browsers can turn them on in a tab too. A device's address (`push_subscriptions`) belongs to its session, so signing out or changing the password stops them. News comes from the same records as the dots in the hallway, so a hidden shelf, a first sync and notes are never sent; a big import is one notification. Unlike the hallway, they do tell friends when something happened. One request sends to at most 40 devices (`MAX_SENDS`), because Cloudflare's free plan allows 50 outgoing requests. The phone app (Expo Go) doesn't have them yet.
+
+They stay hidden in Settings until the environment has its key. Set a different one for each, then deploy again, as a secret only reaches new deploys:
+
+```bash
+node scripts/vapid-keys.mjs | npx wrangler pages secret put VAPID_KEYS --project-name mybookie --env production
+node scripts/vapid-keys.mjs | npx wrangler pages secret put VAPID_KEYS --project-name mybookie --env preview
+```
+
+Don't replace a key without need: every device then has to turn notifications on again.
+
 Until the steps below are done, every deploy goes out without a database: CI warns and skips the migrations (`scripts/d1-config.mjs`), and the app says accounts aren't available and works as before.
 
 **One-time setup.** Run these from the repo, logged in to Cloudflare (`npx wrangler login`):

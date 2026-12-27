@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AccountProvider } from '@/account/AccountProvider';
 import { BookFlight } from '@/components/BookFlight';
+import { NotificationTaps } from '@/components/NotificationTaps';
 import { ScreenTransitions } from '@/components/ScreenTransitions';
 import { StorageErrorBoundary } from '@/components/StorageError';
 import { Colors } from '@/constants/theme';
@@ -76,6 +77,7 @@ export default function RootLayout() {
                     </Stack>
                   </ScreenTransitions>
                   <BookFlight />
+                  <NotificationTaps />
                 </AccountProvider>
               </LibraryProvider>
             </SQLiteProvider>

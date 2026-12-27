@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
 import { AccountSettings } from '@/components/account/AccountSettings';
+import { NotificationSettings } from '@/components/account/NotificationSettings';
 import { alert } from '@/components/alert';
 import { SupportNote } from '@/components/SupportNote';
 import { Colors } from '@/constants/theme';
@@ -103,6 +104,7 @@ export default function SettingsScreen() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" alwaysBounceVertical contentContainerStyle={styles.content}>
       <Text style={styles.sectionTitle}>Account & sync</Text>
       <AccountSettings />
+      <NotificationSettings />
 
       <Text style={[styles.sectionTitle, styles.spaced]}>Library</Text>
       <View style={styles.card}>

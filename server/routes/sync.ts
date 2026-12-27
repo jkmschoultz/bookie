@@ -2,7 +2,8 @@ import { splitBook, wins, type SyncBook } from '../../shared/books';
 import type { Ctx } from '../context';
 import { ApiError, badRequest, json, readJson } from '../http';
 import { syncChanges } from '../validate';
-import { activityStatements, type StoredBook } from './activity';
+import { activityStatements, newsFor, type StoredBook } from './activity';
+import { notifyNews } from './notifications';
 
 /**
  * POST /api/sync { since, changes, bulk? } → { cursor, changes, more }
@@ -95,6 +96,8 @@ export async function sync(ctx: Ctx, userId: string): Promise<Response> {
           .bind(userId, rows.length, JSON.stringify(rows)),
         ctx.db.prepare(`UPDATE users SET stored_bytes = stored_bytes + ${sizeOfWritten} WHERE id = ?1`).bind(userId, written),
       ]);
+      if (!bulk && user?.shelf_visible && winners.some((c) => newsFor(c, stored.get(c.id))))
+        notifyNews(ctx, userId, winners.filter((c) => newsFor(c, stored.get(c.id)) === 'added').length);
     }
   }
 

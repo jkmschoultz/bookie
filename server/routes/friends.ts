@@ -4,6 +4,7 @@ import { ApiError, json, notFound, readJson, str } from '../http';
 import { hit, LIMITS } from '../rateLimit';
 import { findUser } from '../users';
 import { activitySince, LATEST_SQL, UNSEEN_SQL } from './activity';
+import { notifyAccepted, notifyRequest } from './notifications';
 
 /**
  * Friends: you ask someone by their exact username, they accept or decline, and either of you can remove the other.
@@ -67,22 +68,25 @@ export async function requestFriend(ctx: Ctx, userId: string): Promise<Response>
   if (existing && existing.requester_id === userId) return json({ status: 'requested' });
   if (existing) {
     await ctx.db.prepare("UPDATE friendships SET status = 'accepted', responded_at = ? WHERE id = ?").bind(ctx.now, existing.id).run();
+    notifyAccepted(ctx, userId, other.id);
     return json({ status: 'friends' });
   }
-  await ctx.db
+  const { meta } = await ctx.db
     .prepare("INSERT INTO friendships (id, requester_id, addressee_id, pair_key, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?) ON CONFLICT(pair_key) DO NOTHING")
     .bind(randomToken(16), userId, other.id, key, ctx.now)
     .run();
+  if (meta.changes) notifyRequest(ctx, userId, other.id);
   return json({ status: 'requested' }, 201);
 }
 
 /** Accept a request someone sent you. */
 export async function acceptRequest(ctx: Ctx, userId: string): Promise<Response> {
-  const { meta } = await ctx.db
-    .prepare("UPDATE friendships SET status = 'accepted', responded_at = ? WHERE id = ? AND addressee_id = ? AND status = 'pending'")
+  const accepted = await ctx.db
+    .prepare("UPDATE friendships SET status = 'accepted', responded_at = ? WHERE id = ? AND addressee_id = ? AND status = 'pending' RETURNING requester_id")
     .bind(ctx.now, param(ctx, 0), userId)
-    .run();
-  if (!meta.changes) throw notFound('That request has gone.');
+    .first<{ requester_id: string }>();
+  if (!accepted) throw notFound('That request has gone.');
+  notifyAccepted(ctx, userId, accepted.requester_id);
   return json({ status: 'friends' });
 }
 

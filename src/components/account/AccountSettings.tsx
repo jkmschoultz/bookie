@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
 import { alert } from '@/components/alert';
 import { Colors } from '@/constants/theme';
 
-import { Card, Choice } from './Form';
+import { Card, Choice, SwitchRow } from './Form';
 import { LinkChoice } from './LinkChoice';
 import { PrivacyNote } from './PrivacyNote';
 
@@ -143,22 +143,9 @@ function Row({ title, onPress, first, danger, disabled }: { title: string; onPre
   );
 }
 
-function SwitchRow({ title, body, value, onChange }: { title: string; body: string; value: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <View style={[styles.row, styles.switchRow]}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowText}>{title}</Text>
-        <Text style={styles.rowHint}>{body}</Text>
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: Colors.accent, false: Colors.border }} accessibilityLabel={title} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   firstRow: { paddingVertical: 14, paddingHorizontal: 16 },
   row: { paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: Colors.border },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowText: { color: Colors.text, fontSize: 16, fontWeight: '500' },
   strong: { fontWeight: '700' },
   rowHint: { color: Colors.textMuted, fontSize: 13, marginTop: 2, lineHeight: 18 },

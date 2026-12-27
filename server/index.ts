@@ -23,6 +23,7 @@ import {
 } from './routes/clubs';
 import { acceptRequest, declineRequest, friendBooks, listFriends, removeFriend, requestFriend } from './routes/friends';
 import { likeIdea } from './routes/ideas';
+import { addDevice, getNotifications, removeDevice, updateNotifications } from './routes/notifications';
 import { notifyMe } from './routes/notify';
 import { addOptions, addVerify, signInOptions, signInVerify, signUpOptions, signUpVerify } from './routes/passkeys';
 import { sync } from './routes/sync';
@@ -71,6 +72,10 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['GET', /^\/api\/friends\/([^/]+)\/books$/, signedIn(friendBooks)],
   ['GET', /^\/api\/friends\/([^/]+)\/activity$/, signedIn(friendActivity)],
   ['POST', /^\/api\/friends\/([^/]+)\/activity\/seen$/, signedIn(markActivitySeen)],
+  ['GET', /^\/api\/notifications$/, signedIn(getNotifications)],
+  ['PATCH', /^\/api\/notifications$/, signedIn(updateNotifications)],
+  ['POST', /^\/api\/notifications\/device$/, signedIn(addDevice)],
+  ['DELETE', /^\/api\/notifications\/device$/, signedIn(removeDevice)],
   ['POST', /^\/api\/notify$/, notifyMe],
   ['POST', /^\/api\/ideas\/([^/]+)\/like$/, likeIdea],
   ['GET', /^\/api\/clubs$/, signedIn(listClubs)],
@@ -109,7 +114,7 @@ function corsHeaders(origin: string | null, self: string): Record<string, string
 
 const errorBody = (e: ApiError) => ({ error: e.code, message: e.message });
 
-export async function handle(request: Request, env: Env): Promise<Response> {
+export async function handle(request: Request, env: Env, waitUntil: Ctx['waitUntil']): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get('origin');
   if (origin && !allowedOrigins(env, url.origin).includes(origin)) return json({ error: 'forbidden', message: 'Not allowed.' }, 403);
@@ -121,12 +126,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PATCH, DELETE', 'access-control-allow-headers': 'content-type, authorization, x-bookie', 'access-control-max-age': '600' },
     });
   }
-  const response = await route(request, env, url, origin);
+  const response = await route(request, env, url, origin, waitUntil);
   for (const [k, v] of Object.entries(cors)) response.headers.set(k, v);
   return response;
 }
 
-async function route(request: Request, env: Env, url: URL, origin: string | null): Promise<Response> {
+async function route(request: Request, env: Env, url: URL, origin: string | null, waitUntil: Ctx['waitUntil']): Promise<Response> {
   const client = request.headers.get('x-bookie');
   if (request.method !== 'GET' && client !== 'web' && client !== 'native') return json({ error: 'forbidden', message: 'Not allowed.' }, 403);
   const match = ROUTES.map(([method, path, handler]) => ({ method, handler, m: url.pathname.match(path) })).filter((r) => r.m);
@@ -151,6 +156,7 @@ async function route(request: Request, env: Env, url: URL, origin: string | null
     client: client === 'native' ? 'native' : 'web',
     now: Date.now(),
     params,
+    waitUntil,
   };
   try {
     return await found.handler(ctx);

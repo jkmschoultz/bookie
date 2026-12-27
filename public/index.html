@@ -58,6 +58,16 @@
     <noscript>
       You need to enable JavaScript to run this app.
     </noscript>
+    <!-- A tapped notification starts Bookie at /?open=<page> (sw.js). Taken off the address before the router reads it, or
+         going back and reloading would open that page again. src/components/NotificationTaps.tsx goes there. -->
+    <script>
+      (function () {
+        var page = new URLSearchParams(location.search).get('open');
+        if (!page || location.pathname !== '/') return;
+        window.bookieOpen = page;
+        history.replaceState(null, '', '/');
+      })();
+    </script>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>

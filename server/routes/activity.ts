@@ -16,7 +16,7 @@ export const ACTIVITY_MS = ACTIVITY_DAYS * 24 * 60 * 60 * 1000;
 /** More books added in one sync than this become one "added N books". */
 export const MANY = 5;
 /** A big import across several syncs within this long joins the same "added N books". */
-const MANY_JOIN_MS = 10 * 60 * 1000;
+export const ACTIVITY_MANY_JOIN_MS = 10 * 60 * 1000;
 /** The same news about the same book within this long (reading, then not, then reading again) isn't repeated. */
 const REPEAT_MS = 12 * 60 * 60 * 1000;
 /** How many of a friend's latest news are sent at most. */
@@ -80,13 +80,13 @@ export function activityStatements(ctx: Ctx, userId: string, winners: SyncBook[]
           `INSERT INTO friend_activity (user_id, kind, count, created_at)
            SELECT ?1, 'added_many', ?3 + COALESCE((SELECT SUM(count) FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many' AND created_at > ?2), 0), ?4`,
         )
-        .bind(userId, ctx.now - MANY_JOIN_MS, added.length, ctx.now),
+        .bind(userId, ctx.now - ACTIVITY_MANY_JOIN_MS, added.length, ctx.now),
       ctx.db
         .prepare(
           `DELETE FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many' AND created_at > ?2
            AND id < (SELECT MAX(id) FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many')`,
         )
-        .bind(userId, ctx.now - MANY_JOIN_MS),
+        .bind(userId, ctx.now - ACTIVITY_MANY_JOIN_MS),
     );
   }
   if (rest.length)

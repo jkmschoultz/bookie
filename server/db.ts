@@ -19,6 +19,8 @@ export interface Env {
   DB?: Db;
   /** Signs access tokens. At least 32 random bytes, set as a secret per Pages environment. */
   SESSION_SIGNING_KEY?: string;
+  /** Signs notifications: "<public>.<private>" from scripts/vapid-keys.mjs. Without it, none are sent. */
+  VAPID_KEYS?: string;
   /** Extra web origins that may call the API, comma separated. Only for local development (.dev.vars). */
   ALLOWED_ORIGINS?: string;
 }

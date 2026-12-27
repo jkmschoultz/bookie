@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
@@ -54,6 +54,33 @@ export function Choice({ title, body, selected, onPress, first }: { title: strin
         {selected && <Text style={styles.check}>✓</Text>}
       </View>
     </Pressable>
+  );
+}
+
+/** A setting that's on or off. */
+export function SwitchRow({
+  title,
+  body,
+  value,
+  onChange,
+  first,
+  disabled,
+}: {
+  title: string;
+  body: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+  first?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={[first ? styles.firstRow : styles.row, styles.choice]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowText}>{title}</Text>
+        <Text style={styles.rowHint}>{body}</Text>
+      </View>
+      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: Colors.accent, false: Colors.border }} accessibilityLabel={title} />
+    </View>
   );
 }
 

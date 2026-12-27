@@ -23,8 +23,8 @@ export async function updateAccount(ctx: Ctx, userId: string): Promise<Response>
 
 /** Everything the account holds about you, as JSON. */
 export async function exportAccount(ctx: Ctx, userId: string): Promise<Response> {
-  const user = await ctx.db.prepare('SELECT username, display_name, shelf_visible, created_at FROM users WHERE id = ?').bind(userId).first<Record<string, unknown>>();
-  const [books, passkeys, password, friends, activity, clubs, clubBooks] = await Promise.all([
+  const user = await ctx.db.prepare('SELECT username, display_name, shelf_visible, notify_off, created_at FROM users WHERE id = ?').bind(userId).first<Record<string, unknown>>();
+  const [books, passkeys, password, friends, activity, clubs, clubBooks, devices] = await Promise.all([
     ctx.db.prepare('SELECT id, data, private_data, updated_at, deleted_at FROM books WHERE user_id = ? ORDER BY seq').bind(userId).all<{ id: string; data: string; private_data: string; updated_at: number; deleted_at: number | null }>(),
     ctx.db.prepare('SELECT rp_id, created_at, last_used_at FROM passkeys WHERE user_id = ?').bind(userId).all<Record<string, unknown>>(),
     ctx.db.prepare('SELECT updated_at FROM password_credentials WHERE user_id = ?').bind(userId).first<{ updated_at: number }>(),
@@ -45,6 +45,7 @@ export async function exportAccount(ctx: Ctx, userId: string): Promise<Response>
       .prepare("SELECT c.name AS club, json_extract(b.data, '$.title') AS title, b.created_at FROM club_books b JOIN clubs c ON c.id = b.club_id WHERE b.suggested_by = ? ORDER BY b.created_at")
       .bind(userId)
       .all<Record<string, unknown>>(),
+    ctx.db.prepare('SELECT endpoint, updated_at FROM push_subscriptions WHERE user_id = ?').bind(userId).all<{ endpoint: string; updated_at: number }>(),
   ]);
   const iso = (ms: unknown) => (typeof ms === 'number' ? new Date(ms).toISOString() : null);
   return json({
@@ -67,6 +68,10 @@ export async function exportAccount(ctx: Ctx, userId: string): Promise<Response>
     newsForFriends: activity.results.map((a) => ({ kind: a.kind, title: a.title, count: a.count, at: iso(a.created_at) })),
     clubs: clubs.results.map((c) => ({ name: c.name, status: c.status, runByYou: !!c.yours, sharesReading: !!c.share, since: iso(c.joined_at ?? c.created_at) })),
     clubBooksYouSuggested: clubBooks.results.map((b) => ({ club: b.club, title: b.title, at: iso(b.created_at) })),
+    notifications: {
+      turnedOff: JSON.parse((user!.notify_off as string | null) ?? '[]'),
+      devices: devices.results.map((d) => ({ address: d.endpoint, lastConfirmedAt: iso(d.updated_at) })),
+    },
   });
 }
 
@@ -75,7 +80,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<Response>
   const user = await ctx.db.prepare('SELECT username FROM users WHERE id = ?').bind(userId).first<{ username: string }>();
   // Clubs first: the ones they run pass to someone else in them, or go if there's nobody.
   const statements = leaveStatements(ctx, userId);
-  statements.push(...['books', 'passkeys', 'password_credentials', 'recovery_codes', 'sessions', 'webauthn_challenges'].map((table) =>
+  statements.push(...['books', 'passkeys', 'password_credentials', 'recovery_codes', 'push_subscriptions', 'sessions', 'webauthn_challenges'].map((table) =>
     ctx.db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId),
   ));
   statements.push(ctx.db.prepare('DELETE FROM friendships WHERE requester_id = ?1 OR addressee_id = ?1').bind(userId));
