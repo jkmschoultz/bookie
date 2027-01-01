@@ -1,3 +1,7 @@
 /*
   Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
   X-Frame-Options: DENY
+
+# An invite link's code lets anyone in, so Cloudflare's analytics, which records page addresses, doesn't run on these.
+/join/*
+  Content-Security-Policy: script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'

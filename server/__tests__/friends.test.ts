@@ -108,6 +108,18 @@ describe('a friend’s shelf', () => {
     await call('PATCH', '/api/account', { shelfVisible: false }, { token: bob.token });
     const res = await call('GET', `/api/friends/${bob.id}/books`, undefined, { token: ann.token });
     expect(res.body).toMatchObject({ friend: { shelfVisible: false }, books: [] });
+    const hw = await call('GET', '/api/friends/hallway', undefined, { token: ann.token });
+    expect(hw.body.shelves[bob.id]).toEqual([]);
+  });
+
+  it('returns all visible friends’ shelves in one hallway call, never notes', async () => {
+    const { call, ann, bob } = await friends();
+    const res = await call('GET', '/api/friends/hallway', undefined, { token: ann.token });
+    expect(res.status).toBe(200);
+    expect(res.body.friends).toHaveLength(1);
+    expect(res.body.shelves[bob.id]).toHaveLength(1);
+    expect(res.body.shelves[bob.id][0]).toMatchObject({ title: 'Bob’s book', status: 'read', rating: 2 });
+    expect(res.body.shelves[bob.id][0]).not.toHaveProperty('notes');
   });
 
   it('is only for accepted friends', async () => {

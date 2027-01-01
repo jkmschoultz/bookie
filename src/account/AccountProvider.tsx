@@ -9,11 +9,12 @@ import { deleteCoverPhotos, saveJsonFile } from '@/services/files';
 import type { AccountSummary } from '@shared/account';
 import { today } from '@/types';
 
-import { friendBadgeOf, NO_BADGE, type FriendBadge, type FriendLists } from './friends';
+import { clearFriendShelves, friendBadgeOf, NO_BADGE, type FriendBadge, type FriendLists } from './friends';
 import { api, apiAvailable, ApiError, forgetSession, publicApi, refreshSession, startSession } from './api';
 import { linkStep } from './linking';
 import { onLocalChange } from './localChanges';
 import { createPasskey, passkeysSupported, presentPasskey } from './passkeys';
+import { forgetPush, keepPush } from './push';
 import { loadSaved, NOTHING_SAVED, storeSaved, type Saved } from './saved';
 import { syncLibrary } from './sync';
 import { CLIENT, loadRefreshToken } from './tokens';
@@ -116,6 +117,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   // Set when the saved account state couldn't be read on launch: nothing is written over it until a restart.
   const savedUnreadable = useRef(false);
+  const connecting = useRef<Promise<void> | null>(null);
 
   const save = useCallback(async (patch: Partial<Saved>) => {
     if (savedUnreadable.current) return;
@@ -148,7 +150,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const retry = useRef<{ timer?: ReturnType<typeof setTimeout>; failures: number }>({ failures: 0 });
 
   const signedOutHere = useCallback(async () => {
+    clearFriendShelves();
     await forgetSession();
+    await forgetPush();
     setPendingLink(null);
     await save({ account: null });
     setOffline(false);
@@ -225,6 +229,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setOffline(false);
       setStatus('signedIn');
       refreshFriendBadge();
+      keepPush();
       const books = await repo.countSyncable(db);
       const step = linkStep({ linkedUserId: s.linkedUserId, accountId: account.id, localBooks: books, newAccount });
       if (step === 'sync') runSync();
@@ -233,6 +238,30 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return step === 'choose';
     },
     [db, save, runSync, refreshFriendBadge, link],
+  );
+
+  const connect = useCallback(
+    (s: Saved): Promise<void> => {
+      connecting.current ??= (async () => {
+        try {
+          if (!(await apiAvailable())) {
+            setStatus('unavailable');
+            return;
+          }
+          const account = await refreshSession();
+          if (account) await signedIn(account);
+          else await signedOutHere();
+        } catch {
+          // Offline: carry on as whatever we were last time.
+          setOffline(true);
+          setStatus(s.account ? 'signedIn' : 'signedOut');
+        } finally {
+          connecting.current = null;
+        }
+      })();
+      return connecting.current;
+    },
+    [signedIn, signedOutHere],
   );
 
   // On launch: is there an API here, and still a session?
@@ -251,21 +280,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setSavedState(s);
       setSync((x) => ({ ...x, lastSyncedAt: s.lastSyncedAt }));
       if (!s.linkedUserId) await repo.purgeTombstones(db, true);
-      try {
-        if (!(await apiAvailable())) {
-          setStatus('unavailable');
-          return;
-        }
-        const account = await refreshSession();
-        if (account) await signedIn(account);
-        else await signedOutHere();
-      } catch {
-        // Offline: carry on as whatever we were last time.
-        setOffline(true);
-        setStatus(s.account ? 'signedIn' : 'signedOut');
-      }
+      await connect(s);
     })();
-  }, [db, signedIn, signedOutHere]);
+  }, [db, connect]);
 
   // Sync shortly after edits, and whenever the app comes back to the front or the browser comes back online.
   useEffect(() => {
@@ -276,20 +293,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (!now.current.saved.linkedUserId) timer = setTimeout(() => repo.purgeTombstones(db, true), EDIT_DELAY_MS);
       else timer = setTimeout(() => runSync(), EDIT_DELAY_MS);
     });
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+    const resume = () => {
+      if (now.current.status === 'unavailable' && !savedUnreadable.current) {
+        connect(now.current.saved);
+        return;
+      }
       runSync();
       if (now.current.status === 'signedIn') refreshFriendBadge();
+    };
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') resume();
     });
-    const online = () => runSync();
-    if (Platform.OS === 'web') window.addEventListener('online', online);
+    if (Platform.OS === 'web') window.addEventListener('online', resume);
     return () => {
       clearTimeout(timer);
       off();
       appState.remove();
-      if (Platform.OS === 'web') window.removeEventListener('online', online);
+      if (Platform.OS === 'web') window.removeEventListener('online', resume);
     };
-  }, [db, runSync, refreshFriendBadge]);
+  }, [db, runSync, refreshFriendBadge, connect]);
 
   const value = useMemo<Account>(() => {
     const begin = async (session: Session, newAccount = false): Promise<SignInResult> => {
@@ -361,7 +383,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       deleteAccount: async () => {
         await api('DELETE', '/api/account');
+        clearFriendShelves();
         await forgetSession();
+        await forgetPush();
         // The library stays on this device, no longer linked to any account.
         await save({ ...NOTHING_SAVED });
         await repo.purgeTombstones(db, true);

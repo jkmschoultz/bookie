@@ -292,3 +292,10 @@ it('answers a malformed address instead of failing', async () => {
   const { call } = testApi();
   expect((await call('GET', '/api/clubs/%E0%A4%A')).status).toBe(400);
 });
+
+describe('malformed inputs', () => {
+  it('ignores a malformed refresh cookie', async () => {
+    const { call } = testApi();
+    expect((await call('POST', '/api/auth/refresh', {}, { client: 'web', cookie: 'bookie_refresh=%ZZ' })).status).toBe(401);
+  });
+});

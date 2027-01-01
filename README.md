@@ -33,7 +33,7 @@ A reading tracker that shows your library as a virtual bookshelf. Swipe along sh
 
 Expo (SDK 58), React Native and Expo Router, TypeScript, SQLite (`expo-sqlite`), Zustand and Reanimated. The shelf engine in `src/shelf/` is plain TypeScript with unit tests (Jest). The optional accounts run on Cloudflare Pages Functions with a D1 database (see [Accounts and sync](#accounts-and-sync)). Pull requests are checked by GitHub Actions, which also deploys to Cloudflare Pages.
 
-Without an account all data stays on the device in SQLite, so use Settings → Export backup to keep a copy. It runs in **Expo Go** (once the SDK 58 Expo Go is out on the stores; until then use a development build) and on the **web**.
+Without an account your library stays on the device in SQLite, so use Settings → Export backup to keep a copy. It runs in **Expo Go** (once the SDK 58 Expo Go is out on the stores; until then use a development build) and on the **web**.
 
 ## Licence
 
@@ -63,6 +63,8 @@ npm run export:cloudflare   # just the build both use: expo export --platform we
 The first deploy asks you to log in to Cloudflare. Like CI, both deploys first bring their D1 database up to date, and while `wrangler.toml` still has `REPLACE_WITH_...` ids they deploy without a database instead (`scripts/pages-deploy.mjs`, see [Accounts and sync](#accounts-and-sync)). Always build with `npm run export:cloudflare`, not a plain `expo export`: `wrangler pages deploy` never uploads files inside a `node_modules` folder, and Expo puts package assets (including SQLite's `wa-sqlite.wasm`) under `dist/assets/node_modules/`. Without them the library can't open. `scripts/prepare-cloudflare.mjs` moves them to `assets/vendor/` and adds a `_redirects` rewrite.
 
 `public/` holds the web shell: `index.html` (manifest and iOS home-screen tags), `manifest.json` and the home-screen icons. On web, only use SQLite's async API (`getAllAsync`, `runAsync`, kv-store `getItem`…): the sync calls need `SharedArrayBuffer`, which needs the cross-origin isolation headers in the `expo-router` plugin in `app.json`. `expo start` sends those headers but the static build on Cloudflare doesn't, so sync calls would work locally and fail on the live site.
+
+**Web Analytics.** Cloudflare counts visits: turned on for the project in its dashboard, it adds its script (`static.cloudflareinsights.com/beacon.min.js`) to the page on each deploy, so there's nothing for it in this repo. Page addresses are part of what it records, and a club's invite link works for anyone who has it, so `public/_headers` stops scripts from other sites on `/join/*`: visits that start from an invite link aren't counted. Give any new page with a secret in its address the same rule. People are told about it in `src/components/account/PrivacyNote.tsx`.
 
 ### The old address
 
@@ -94,11 +96,22 @@ To block merging until the right checks pass: Settings → Branches (or Rules �
 
 ## Accounts and sync
 
-Accounts are optional: without one, nothing leaves the device. With one, the library syncs between devices and accepted friends can see the shelf.
+Accounts are optional: without one, the library stays on the device. With one, the library syncs between devices and accepted friends can see the shelf.
 
 **How it works.** The API is in `server/` and runs as Cloudflare Pages Functions (`functions/api/[[path]].ts`) at `/api` on the same address as the web app, so production, staging and every preview have their own, and the sign-in cookie is never third-party. Data is in Cloudflare D1, created in the EU jurisdiction: `bookie-prod` for production, `bookie-staging` shared by staging and previews (bindings in `wrangler.toml`; schema in `migrations/`). Sign-in is a username with a passkey (web) or a password (PBKDF2-SHA256, 100,000 iterations, the most Workers allow) plus a one-time recovery code. Sessions are a 15-minute signed access token and a refresh token that changes on every use (an HttpOnly cookie on the web, SecureStore on phones). Sync is offline-first: the device's SQLite stays the source of truth, the newest version of each book wins, and deletions travel as tombstones. Sample books and cover photos taken on a device never sync. Friends see a shelf's books, where they stand, ratings and reading dates, never notes. When a friend adds a book, starts one or finishes one, sync notes it as news for their friends (`server/routes/activity.ts`): only the title, never notes, ratings or dates, nothing while the shelf is hidden or while a device sends its whole library at sign-in (`bulk`), an import of more than 5 books as one "added N books", kept 30 days. The Friends screen shows a dot on that friend's aisle sign and their shelf opens with what's new; each viewer's "seen" point is kept per friend. The hallway can be sorted (recently active, recently viewed, shelf size, name); "recently active" comes from the API as a rank, never a time, and "recently viewed" stays on the device. The hallway dresses for the season, all year round (`src/library/season.ts`: winter, spring, summer and autumn, with Easter, Midsummer and Halloween within them; Christmas from the first Sunday of Advent to 6 January; in 2026 from 22 November; New Year from 31 December to 3 January); to preview one out of season, open a preview or staging address with `?season=` and `winter`, `spring`, `easter`, `summer`, `midsummer`, `autumn`, `halloween`, `christmas` or `newyear` (or `?season=none`), which lasts for that browser tab and is ignored on mybookie.pages.dev.
 
 **Book clubs** (`server/routes/clubs.ts`, `shared/clubs.ts`). Clubs live only in the account's database, apart from the library sync, so they need a connection. People get in by accepting a friend's invitation or by opening an invite link (`/join/<code>`): there's one link per club, it lasts up to 7 days, and it stops working when it's replaced or a member is removed. A club has room for 20 people and 200 books. Members may be strangers, so they see each other's names only (never a shelf) and, from those who chose to share it, where they stand with the club's books: that's worked out when asked for, by matching the book (ISBN, or title and first author) with the copies on members' synced shelves. Covers in a club come only from Open Library or Google Books. When the person who runs a club leaves, it passes to the longest-standing member; the last one out closes it.
+
+**Notifications** (`server/routes/notifications.ts`, `server/webPush.ts`, `public/sw.js`). Settings → Notifications turns them on for a device, once signed in, and so does a card on the bookshelf (`src/components/NotificationsNote.tsx`) that's shown until they're on or it's dismissed: friend requests (and accepted ones), club invitations, and a friend starting, finishing or adding books. Each kind has its own switch, for all of a person's devices (`users.notify_off`). They're standard web push, encrypted for the one browser they go to, sent after the request that caused them has been answered. On an iPhone or iPad they need iOS 16.4 and Bookie on the home screen, so Safari shows how to add it instead; other browsers can turn them on in a tab too. A device's address (`push_subscriptions`) belongs to its session, so signing out or changing the password stops them. News comes from the same records as the dots in the hallway, so a hidden shelf, a first sync and notes are never sent; a big import is one notification. Unlike the hallway, they do tell friends when something happened. One request sends to at most 40 devices (`MAX_SENDS`), because Cloudflare's free plan allows 50 outgoing requests. The phone app (Expo Go) doesn't have them yet.
+
+They stay hidden in Settings until the environment has its key. Set a different one for each, then deploy again, as a secret only reaches new deploys:
+
+```bash
+node scripts/vapid-keys.mjs | npx wrangler pages secret put VAPID_KEYS --project-name mybookie --env production
+node scripts/vapid-keys.mjs | npx wrangler pages secret put VAPID_KEYS --project-name mybookie --env preview
+```
+
+Don't replace a key without need: every device then has to turn notifications on again.
 
 Until the steps below are done, every deploy goes out without a database: CI warns and skips the migrations (`scripts/d1-config.mjs`), and the app says accounts aren't available and works as before.
 

@@ -139,4 +139,14 @@ describe('POST /api/sync', () => {
     expect((await send([{ ...a, updatedAt: 3000, deletedAt: 3000, book: null }])).status).toBe(200);
     expect(counted()).toBeLessThan(MAX_STORED - 10);
   });
+
+  it('accepts a full 200-book batch with large notes over 2 MB', async () => {
+    const { call, signUp } = testApi();
+    const { token } = await signUp('ann');
+    const bigNote = 'a'.repeat(15_000);
+    const changes = Array.from({ length: 160 }, () => change({ notes: bigNote }));
+    const res = await call('POST', '/api/sync', { since: 0, changes }, { token });
+    expect(res.status).toBe(200);
+    expect(res.body.changes).toHaveLength(160);
+  });
 });

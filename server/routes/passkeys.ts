@@ -9,7 +9,7 @@ import {
 
 import { accountSummary, rpId, signedIn, type Ctx } from '../context';
 import { fromBase64Url, randomToken, toBase64Url } from '../crypto';
-import { ApiError, badRequest, json, readJson, str } from '../http';
+import { ApiError, badRequest, json, readJson, str, unauthorised } from '../http';
 import { clientIp, hit, LIMITS } from '../rateLimit';
 import { insertUser, isUniqueClash, newUserFields, usernameTaken } from '../users';
 
@@ -147,8 +147,9 @@ export async function signInVerify(ctx: Ctx): Promise<Response> {
 
 export async function addOptions(ctx: Ctx, userId: string): Promise<Response> {
   const user = await ctx.db.prepare('SELECT username, display_name FROM users WHERE id = ?').bind(userId).first<{ username: string; display_name: string | null }>();
+  if (!user) throw unauthorised();
   const { results } = await ctx.db.prepare('SELECT id, transports FROM passkeys WHERE user_id = ? AND rp_id = ?').bind(userId, rpId(ctx)).all<{ id: string; transports: string | null }>();
-  const options = await registrationOptions(ctx, userId, user!.username, user!.display_name, results);
+  const options = await registrationOptions(ctx, userId, user.username, user.display_name, results);
   return json({ challengeId: await saveChallenge(ctx, 'add', options.challenge, { id: userId }), options });
 }
 

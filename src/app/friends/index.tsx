@@ -26,8 +26,7 @@ import {
   friendBadgeOf,
   friendColour,
   friendName,
-  getFriends,
-  getFriendShelf,
+  getHallway,
   removeFriend,
   type Friend,
   type FriendLists,
@@ -110,14 +109,12 @@ export default function FriendsScreen() {
   const load = useCallback(async () => {
     try {
       // Without its clubs the hallway still has its friends.
-      const [next, nextClubs, seen] = await Promise.all([getFriends(), getClubs().catch(() => null), loadSeenClubBooks()]);
+      const [{ lists: next, shelves: loaded }, nextClubs, seen] = await Promise.all([getHallway(), getClubs().catch(() => null), loadSeenClubBooks()]);
       setFriendBadge(friendBadgeOf(next));
-      // Each friend's books, for their bookcase in the hallway; the hallway is drawn once, with them.
-      const loaded = await Promise.all(next.friends.map(async (f) => [f.userId, (await getFriendShelf(f.userId, true).catch(() => null))?.books ?? []] as const));
       setLists(next);
       setClubs((now) => nextClubs ?? now);
       setSeenClubs(seen);
-      setShelves(Object.fromEntries(loaded));
+      setShelves(loaded);
       setProblem(null);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'Couldn’t load your friends.');
@@ -644,7 +641,7 @@ function SignedOut({ status }: { status: string }) {
           <>
             <Text style={styles.noteText}>
               Add friends and walk past their bookcases, here in a hallway. Friends need an account, so Bookie can share your shelf with the people you
-              choose. Without one, everything stays on this device.
+              choose. Without one, your books stay on this device.
             </Text>
             <PrimaryButton title="Create an account or sign in" disabled={status === 'checking'} onPress={() => router.push('/account')} />
           </>

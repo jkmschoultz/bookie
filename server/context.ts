@@ -16,6 +16,8 @@ export interface Ctx {
   client: 'web' | 'native';
   now: number;
   params: string[];
+  /** Keeps the request going for work that carries on after its answer has been sent. */
+  waitUntil: (work: Promise<unknown>) => void;
 }
 
 export const auth = (ctx: Ctx): Promise<Auth> => authenticate(ctx.db, ctx.env.SESSION_SIGNING_KEY, ctx.request, ctx.now);

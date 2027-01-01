@@ -16,7 +16,7 @@ export const ACTIVITY_MS = ACTIVITY_DAYS * 24 * 60 * 60 * 1000;
 /** More books added in one sync than this become one "added N books". */
 export const MANY = 5;
 /** A big import across several syncs within this long joins the same "added N books". */
-const MANY_JOIN_MS = 10 * 60 * 1000;
+export const ACTIVITY_MANY_JOIN_MS = 10 * 60 * 1000;
 /** The same news about the same book within this long (reading, then not, then reading again) isn't repeated. */
 const REPEAT_MS = 12 * 60 * 60 * 1000;
 /** How many of a friend's latest news are sent at most. */
@@ -47,17 +47,29 @@ export function newsFor(change: SyncBook, before: StoredBook | undefined): 'adde
  */
 export function activityStatements(ctx: Ctx, userId: string, winners: SyncBook[], stored: Map<string, StoredBook>, opts: { bulk: boolean; visible: boolean }): Statement[] {
   const statements: Statement[] = [];
-  const deleted = winners.filter((c) => !c.book).map((c) => c.id);
+  const deleted = winners.filter((c) => !c.book).map((c) => ({ id: c.id, updatedAt: c.updatedAt }));
   if (deleted.length)
-    statements.push(ctx.db.prepare('DELETE FROM friend_activity WHERE user_id = ? AND book_id IN (SELECT value FROM json_each(?))').bind(userId, JSON.stringify(deleted)));
-  // A book renamed since: its news says the new title.
-  const titles = winners.filter((c) => c.book && stored.has(c.id)).map((c) => ({ id: c.id, title: c.book!.title.slice(0, 200) }));
+    statements.push(
+      ctx.db
+        .prepare(
+          `DELETE FROM friend_activity WHERE user_id = ?1 AND book_id IN (
+             SELECT json_extract(j.value, '$.id') FROM json_each(?2) AS j
+             JOIN books b ON b.user_id = ?1 AND b.id = json_extract(j.value, '$.id') AND b.updated_at = json_extract(j.value, '$.updatedAt')
+           )`,
+        )
+        .bind(userId, JSON.stringify(deleted)),
+    );
+  // A book renamed since: its news says the new title, only if this sync's version is still the stored one.
+  const titles = winners.filter((c) => c.book && stored.has(c.id)).map((c) => ({ id: c.id, updatedAt: c.updatedAt, title: c.book!.title.slice(0, 200) }));
   if (titles.length)
     statements.push(
       ctx.db
         .prepare(
           `UPDATE friend_activity SET title = (SELECT json_extract(j.value, '$.title') FROM json_each(?2) AS j WHERE json_extract(j.value, '$.id') = friend_activity.book_id)
-           WHERE user_id = ?1 AND book_id IN (SELECT json_extract(value, '$.id') FROM json_each(?2))`,
+           WHERE user_id = ?1 AND book_id IN (
+             SELECT json_extract(j.value, '$.id') FROM json_each(?2) AS j
+             JOIN books b ON b.user_id = ?1 AND b.id = json_extract(j.value, '$.id') AND b.updated_at = json_extract(j.value, '$.updatedAt')
+           )`,
         )
         .bind(userId, JSON.stringify(titles)),
     );
@@ -65,7 +77,7 @@ export function activityStatements(ctx: Ctx, userId: string, winners: SyncBook[]
 
   const news = winners.flatMap((c) => {
     const kind = newsFor(c, stored.get(c.id));
-    return kind ? [{ bookId: c.id, kind, title: c.book!.title.slice(0, 200) }] : [];
+    return kind ? [{ bookId: c.id, updatedAt: c.updatedAt, kind, title: c.book!.title.slice(0, 200) }] : [];
   });
   if (!news.length) return statements;
   const added = news.filter((n) => n.kind === 'added');
@@ -78,15 +90,21 @@ export function activityStatements(ctx: Ctx, userId: string, winners: SyncBook[]
       ctx.db
         .prepare(
           `INSERT INTO friend_activity (user_id, kind, count, created_at)
-           SELECT ?1, 'added_many', ?3 + COALESCE((SELECT SUM(count) FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many' AND created_at > ?2), 0), ?4`,
+           SELECT ?1, 'added_many',
+                  (SELECT COUNT(*) FROM json_each(?3) AS j
+                   JOIN books b ON b.user_id = ?1 AND b.id = json_extract(j.value, '$.bookId') AND b.updated_at = json_extract(j.value, '$.updatedAt'))
+                  + COALESCE((SELECT SUM(count) FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many' AND created_at > ?2), 0),
+                  ?4
+           WHERE EXISTS (SELECT 1 FROM json_each(?3) AS j
+                         JOIN books b ON b.user_id = ?1 AND b.id = json_extract(j.value, '$.bookId') AND b.updated_at = json_extract(j.value, '$.updatedAt'))`,
         )
-        .bind(userId, ctx.now - MANY_JOIN_MS, added.length, ctx.now),
+        .bind(userId, ctx.now - ACTIVITY_MANY_JOIN_MS, JSON.stringify(added), ctx.now),
       ctx.db
         .prepare(
           `DELETE FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many' AND created_at > ?2
            AND id < (SELECT MAX(id) FROM friend_activity WHERE user_id = ?1 AND kind = 'added_many')`,
         )
-        .bind(userId, ctx.now - MANY_JOIN_MS),
+        .bind(userId, ctx.now - ACTIVITY_MANY_JOIN_MS),
     );
   }
   if (rest.length)
@@ -96,7 +114,9 @@ export function activityStatements(ctx: Ctx, userId: string, winners: SyncBook[]
           `INSERT INTO friend_activity (user_id, book_id, kind, title, created_at)
            SELECT ?1, json_extract(j.value, '$.bookId'), json_extract(j.value, '$.kind'), json_extract(j.value, '$.title'), ?2
            FROM json_each(?3) AS j
-           WHERE NOT EXISTS (SELECT 1 FROM friend_activity f WHERE f.user_id = ?1 AND f.book_id = json_extract(j.value, '$.bookId')
+           WHERE EXISTS (SELECT 1 FROM books b WHERE b.user_id = ?1 AND b.id = json_extract(j.value, '$.bookId')
+                         AND b.updated_at = json_extract(j.value, '$.updatedAt'))
+             AND NOT EXISTS (SELECT 1 FROM friend_activity f WHERE f.user_id = ?1 AND f.book_id = json_extract(j.value, '$.bookId')
                              AND f.kind = json_extract(j.value, '$.kind') AND f.created_at > ?4)
            ORDER BY j.key`,
         )

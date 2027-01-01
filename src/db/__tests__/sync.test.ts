@@ -140,6 +140,20 @@ describe('switching accounts', () => {
     expect(await rows(db)).toEqual([]);
     expect(await repo.pendingChanges(db, 10)).toEqual([]);
   });
+
+  it('keeps sample books clean when marking all books unsent', async () => {
+    const db = await library();
+    await repo.insertBook(db, newBook({ title: 'Mine' }));
+    await repo.insertBook(db, newBook({ title: 'Sample', source: 'sample' }));
+    await repo.markSent(db, await repo.pendingChanges(db, 10));
+    await db.runAsync('UPDATE books SET dirty = 0');
+    await repo.markAllUnsent(db);
+    const all = await db.getAllAsync<{ title: string; dirty: number }>('SELECT title, dirty FROM books ORDER BY id');
+    expect(all).toEqual([
+      { title: 'Mine', dirty: 1 },
+      { title: 'Sample', dirty: 0 },
+    ]);
+  });
 });
 
 describe('purgeTombstones', () => {

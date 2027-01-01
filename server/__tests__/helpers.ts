@@ -23,6 +23,9 @@ export interface Reply {
 /** A Bookie API on a fresh in-memory database, called the way the apps call it. */
 export function testApi() {
   const db: MemoryDb = memoryDb();
+  /** Work left for after the answers (sending notifications). */
+  const pending: Promise<unknown>[] = [];
+  const settled = async () => void (await Promise.all(pending.splice(0)));
   const env: Env = { DB: db, SESSION_SIGNING_KEY: 's'.repeat(48) };
   async function call(method: string, path: string, body?: unknown, opts: Call = {}): Promise<Reply> {
     const headers: Record<string, string> = { 'content-type': 'application/json', 'cf-connecting-ip': opts.ip ?? '203.0.113.9' };
@@ -30,7 +33,7 @@ export function testApi() {
     if (opts.token) headers.authorization = `Bearer ${opts.token}`;
     if (opts.cookie) headers.cookie = opts.cookie;
     if (opts.origin !== null && (opts.origin || (opts.client ?? 'native') === 'web')) headers.origin = opts.origin ?? ORIGIN;
-    const res = await handle(new Request(`${ORIGIN}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+    const res = await handle(new Request(`${ORIGIN}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env, (work) => pending.push(work));
     return { status: res.status, body: await res.json(), headers: res.headers };
   }
   /** Signs up with a password on the phone app; returns its tokens. */
@@ -39,7 +42,7 @@ export function testApi() {
     if (res.status !== 201) throw new Error(`sign-up failed: ${JSON.stringify(res.body)}`);
     return { token: res.body.accessToken as string, refreshToken: res.body.refreshToken as string, id: res.body.account.id as string, recoveryCode: res.body.recoveryCode as string };
   }
-  return { db, env, call, signUp };
+  return { db, env, call, signUp, settled };
 }
 
 let n = 0;

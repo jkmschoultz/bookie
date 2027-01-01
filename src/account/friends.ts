@@ -74,7 +74,11 @@ export const askFriend = async (username: string) => (await api<{ status: 'frien
 export const acceptFriend = (requestId: string) => api('POST', `/api/friends/requests/${encodeURIComponent(requestId)}/accept`, {});
 export const declineFriend = (requestId: string) => api('POST', `/api/friends/requests/${encodeURIComponent(requestId)}/decline`, {});
 /** Removes a friend, or takes back a request you sent. */
-export const removeFriend = (userId: string) => api('DELETE', `/api/friends/${encodeURIComponent(userId)}`);
+export const removeFriend = async (userId: string) => {
+  const res = await api('DELETE', `/api/friends/${encodeURIComponent(userId)}`);
+  shelves.delete(userId);
+  return res;
+};
 
 export interface FriendShelf {
   friend: Friend;
@@ -86,15 +90,10 @@ export interface FriendShelf {
 /** A friend's books, kept for the visit so the hallway and their shelf don't fetch them twice. */
 const shelves = new Map<string, FriendShelf>();
 
-/**
- * A friend's shelf, as books the shelf components can draw. Friends only get what's on the shelf (FRIEND_FIELDS), so
- * the rest is left empty, and each book gets a local number of its own.
- */
-export async function getFriendShelf(userId: string, fresh = false): Promise<FriendShelf> {
-  const known = shelves.get(userId);
-  if (known && !fresh) return known;
-  const res = await api<{ friend: Friend; books: (FriendBook & { id: string })[] }>('GET', `/api/friends/${encodeURIComponent(userId)}/books`);
-  const books = res.books.map(({ id: _uid, ...b }, i) => ({
+export const clearFriendShelves = () => shelves.clear();
+
+function toFriendShelf(friend: Friend, rawBooks: (FriendBook & { id: string })[]): FriendShelf {
+  const books = rawBooks.map(({ id: _uid, ...b }, i) => ({
     ...emptyDraft(),
     ...b,
     id: -(i + 1),
@@ -104,9 +103,33 @@ export async function getFriendShelf(userId: string, fresh = false): Promise<Fri
     statusChangedAt: null,
     notes: null,
   }));
-  const shelf = { friend: res.friend, books, bookIds: res.books.map((b) => b.id) };
+  return { friend, books, bookIds: rawBooks.map((b) => b.id) };
+}
+
+/**
+ * A friend's shelf, as books the shelf components can draw. Friends only get what's on the shelf (FRIEND_FIELDS), so
+ * the rest is left empty, and each book gets a local number of its own.
+ */
+export async function getFriendShelf(userId: string, fresh = false): Promise<FriendShelf> {
+  const known = shelves.get(userId);
+  if (known && !fresh) return known;
+  const res = await api<{ friend: Friend; books: (FriendBook & { id: string })[] }>('GET', `/api/friends/${encodeURIComponent(userId)}/books`);
+  const shelf = toFriendShelf(res.friend, res.books);
   shelves.set(userId, shelf);
   return shelf;
+}
+
+/** Everything the Friends hallway needs in one request, while warming the per-friend shelf cache. */
+export async function getHallway(): Promise<{ lists: FriendLists; shelves: Record<string, Book[]> }> {
+  const res = await api<FriendLists & { shelves: Record<string, (FriendBook & { id: string })[]> }>('GET', '/api/friends/hallway');
+  const { shelves: _rawShelves, ...lists } = res;
+  const byUser: Record<string, Book[]> = {};
+  for (const friend of res.friends) {
+    const shelf = toFriendShelf(friend, res.shelves[friend.userId] ?? []);
+    shelves.set(friend.userId, shelf);
+    byUser[friend.userId] = shelf.books;
+  }
+  return { lists, shelves: byUser };
 }
 
 /** The id that opens one of a friend's books, which stays the same however their shelf changes. */
