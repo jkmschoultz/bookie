@@ -72,6 +72,7 @@ export async function hit(db: Db, limit: Limit, subject: string, now = Date.now(
  * before checking means parallel requests can't all pass a check that none of them has counted yet.
  */
 export async function take(db: Db, counters: Counter[], now = Date.now()): Promise<void> {
+  // One after another, not in parallel: then the same requests come first on every counter, and exactly `max` get through.
   let over = false;
   for (const counter of counters) if ((await count(db, counter, now)) > counter[0].max) over = true;
   if (over) throw tooMany();
@@ -79,8 +80,9 @@ export async function take(db: Db, counters: Counter[], now = Date.now()): Promi
 
 /** Takes back one attempt from each of these counters, e.g. when it turned out to be a successful sign-in. */
 export async function giveBack(db: Db, counters: Counter[]): Promise<void> {
-  for (const [limit, subject] of counters)
-    await db.prepare('UPDATE rate_limits SET count = max(count - 1, 0) WHERE key = ?').bind(await limitKey(limit, subject)).run();
+  if (!counters.length) return;
+  const keys = await Promise.all(counters.map(([limit, subject]) => limitKey(limit, subject)));
+  await db.batch(keys.map((key) => db.prepare('UPDATE rate_limits SET count = max(count - 1, 0) WHERE key = ?').bind(key)));
 }
 
 /** Forget the attempts, e.g. a username's failed sign-ins from an address once it signs in from there. */

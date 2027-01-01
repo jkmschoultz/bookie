@@ -65,8 +65,19 @@ export async function verifyPassword(password: string, stored: PasswordHash): Pr
 /** A stored hash to check against when there's no such user, so a wrong username takes as long as a wrong password. */
 export const DUMMY_HASH: PasswordHash = { hash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', salt: 'AAAAAAAAAAAAAAAAAAAAAA', iterations: PBKDF2_ITERATIONS };
 
-async function hmacKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+const hmacKeys = new Map<string, Promise<CryptoKey>>();
+
+function hmacKey(secret: string): Promise<CryptoKey> {
+  let pending = hmacKeys.get(secret);
+  if (!pending) {
+    if (hmacKeys.size >= 8) hmacKeys.clear();
+    pending = crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']).catch((e) => {
+      hmacKeys.delete(secret);
+      throw e;
+    });
+    hmacKeys.set(secret, pending);
+  }
+  return pending;
 }
 
 export async function hmac(secret: string, message: string): Promise<string> {

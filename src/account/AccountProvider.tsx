@@ -9,7 +9,7 @@ import { deleteCoverPhotos, saveJsonFile } from '@/services/files';
 import type { AccountSummary } from '@shared/account';
 import { today } from '@/types';
 
-import { friendBadgeOf, NO_BADGE, type FriendBadge, type FriendLists } from './friends';
+import { clearFriendShelves, friendBadgeOf, NO_BADGE, type FriendBadge, type FriendLists } from './friends';
 import { api, apiAvailable, ApiError, forgetSession, publicApi, refreshSession, startSession } from './api';
 import { linkStep } from './linking';
 import { onLocalChange } from './localChanges';
@@ -149,6 +149,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const retry = useRef<{ timer?: ReturnType<typeof setTimeout>; failures: number }>({ failures: 0 });
 
   const signedOutHere = useCallback(async () => {
+    clearFriendShelves();
     await forgetSession();
     await forgetPush();
     setPendingLink(null);
@@ -364,6 +365,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       deleteAccount: async () => {
         await api('DELETE', '/api/account');
+        clearFriendShelves();
         await forgetSession();
         await forgetPush();
         // The library stays on this device, no longer linked to any account.

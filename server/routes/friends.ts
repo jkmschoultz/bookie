@@ -28,7 +28,7 @@ interface FriendRow {
   latest_news: number | null;
 }
 
-export async function listFriends(ctx: Ctx, userId: string): Promise<Response> {
+async function friendListsData(ctx: Ctx, userId: string) {
   const invites = await ctx.db.prepare("SELECT COUNT(*) AS n FROM club_members WHERE user_id = ? AND status = 'invited'").bind(userId).first<{ n: number }>();
   const { results } = await ctx.db
     .prepare(
@@ -46,13 +46,36 @@ export async function listFriends(ctx: Ctx, userId: string): Promise<Response> {
   // not a time or an id, so nothing says when anything happened.
   const ranked = results.filter((r) => r.latest_news != null).sort((a, b) => b.latest_news! - a.latest_news!);
   const activeRank = new Map(ranked.map((r, i) => [r.user_id, i + 1]));
-  return json({
+  return {
     friends: results.filter((r) => r.status === 'accepted').map((r) => ({ ...person(r), shelfVisible: !!r.shelf_visible, since: r.responded_at, unseen: r.unseen, activeRank: activeRank.get(r.user_id) ?? null })),
     incoming: results.filter((r) => r.status === 'pending' && r.requester_id !== userId).map((r) => ({ requestId: r.id, ...person(r), sentAt: r.created_at })),
     outgoing: results.filter((r) => r.status === 'pending' && r.requester_id === userId).map((r) => ({ requestId: r.id, ...person(r), sentAt: r.created_at })),
     // Book club invitations waiting for an answer, for the badge on the Friends button.
     clubInvites: invites?.n ?? 0,
-  });
+  };
+}
+
+export async function listFriends(ctx: Ctx, userId: string): Promise<Response> {
+  return json(await friendListsData(ctx, userId));
+}
+
+/** Everything the Friends hallway needs in one call: the friend lists plus each visible friend's books. */
+export async function hallway(ctx: Ctx, userId: string): Promise<Response> {
+  const lists = await friendListsData(ctx, userId);
+  const visibleIds = lists.friends.filter((f) => f.shelfVisible).map((f) => f.userId);
+  const shelves: Record<string, unknown[]> = Object.fromEntries(lists.friends.map((f) => [f.userId, []]));
+  if (visibleIds.length) {
+    const { results } = await ctx.db
+      .prepare(
+        `SELECT user_id, id, data FROM books
+         WHERE deleted_at IS NULL AND user_id IN (SELECT value FROM json_each(?))
+         ORDER BY user_id, seq`,
+      )
+      .bind(JSON.stringify(visibleIds))
+      .all<{ user_id: string; id: string; data: string }>();
+    for (const row of results) shelves[row.user_id]?.push({ id: row.id, ...JSON.parse(row.data) });
+  }
+  return json({ ...lists, shelves });
 }
 
 /** Ask someone to be friends. If they've already asked you, this accepts. */

@@ -21,7 +21,7 @@ import {
   suggestBook,
   updateClub,
 } from './routes/clubs';
-import { acceptRequest, declineRequest, friendBooks, listFriends, removeFriend, requestFriend } from './routes/friends';
+import { acceptRequest, declineRequest, friendBooks, hallway, listFriends, removeFriend, requestFriend } from './routes/friends';
 import { likeIdea } from './routes/ideas';
 import { addDevice, getNotifications, removeDevice, updateNotifications } from './routes/notifications';
 import { notifyMe } from './routes/notify';
@@ -65,6 +65,7 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ['POST', /^\/api\/account\/passkeys\/verify$/, signedIn(addVerify)],
   ['POST', /^\/api\/sync$/, signedIn(sync)],
   ['GET', /^\/api\/friends$/, signedIn(listFriends)],
+  ['GET', /^\/api\/friends\/hallway$/, signedIn(hallway)],
   ['POST', /^\/api\/friends\/requests$/, signedIn(requestFriend)],
   ['POST', /^\/api\/friends\/requests\/([^/]+)\/accept$/, signedIn(acceptRequest)],
   ['POST', /^\/api\/friends\/requests\/([^/]+)\/decline$/, signedIn(declineRequest)],
