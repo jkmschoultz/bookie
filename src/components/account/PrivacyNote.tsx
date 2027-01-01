@@ -16,7 +16,9 @@ export function PrivacyNote() {
       account, with everything in it, any time in Settings. What you delete can stay in our database backups for up to 30
       days. Signing out leaves your books on this device, where anyone who uses it can open them; to remove them, erase
       the library in Settings. An email address left for news about Bookie is kept apart from your account, and stays
-      until you remove it under What’s to come.
+      until you remove it under What’s to come. With or without an account, Cloudflare counts visits to Bookie’s website for
+      us: which pages are opened, and roughly where from and on what kind of device. It sets no cookies, and never sees your
+      books.
     </Text>
   );
 }

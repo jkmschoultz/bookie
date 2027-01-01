@@ -50,7 +50,7 @@ export function AccountSettings() {
     return (
       <>
         <Card>
-          <Choice first title="Keep my library on this device only" body="Nothing leaves this device. Export a backup now and then." selected onPress={() => {}} />
+          <Choice first title="Keep my library on this device only" body="Your books stay on this device. Export a backup now and then." selected onPress={() => {}} />
           <Choice
             title="Sync with an account"
             body="Create an account or sign in to have your library on all your devices, and share your shelf with friends."

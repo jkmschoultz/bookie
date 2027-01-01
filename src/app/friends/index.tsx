@@ -644,7 +644,7 @@ function SignedOut({ status }: { status: string }) {
           <>
             <Text style={styles.noteText}>
               Add friends and walk past their bookcases, here in a hallway. Friends need an account, so Bookie can share your shelf with the people you
-              choose. Without one, everything stays on this device.
+              choose. Without one, your books stay on this device.
             </Text>
             <PrimaryButton title="Create an account or sign in" disabled={status === 'checking'} onPress={() => router.push('/account')} />
           </>

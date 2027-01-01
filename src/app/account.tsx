@@ -85,7 +85,7 @@ export default function AccountScreen() {
           <>
             <Text style={styles.lead}>
               An account keeps your library the same on all your devices, and lets friends you choose see your shelf. The
-              books on this device become your account’s. It’s optional: without one, everything stays on this device.
+              books on this device become your account’s. It’s optional: without one, your books stay on this device.
             </Text>
             <Field label="Username" value={username} onChangeText={setUsername} autoComplete="username-new" error={usernameError} hint="3 to 20 letters, digits, _ or . Friends add you by this." />
             <Field label="Name (optional)" value={displayName} onChangeText={setDisplayName} autoCapitalize="words" autoComplete="name" hint="Shown to friends instead of your username." />
