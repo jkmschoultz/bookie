@@ -14,6 +14,8 @@ async function setUp() {
   await a('POST', '/friends/requests', { username: 'bob' });
   await b('POST', '/friends/requests', { username: 'ann' });
   const club = (await a('POST', '/clubs', { name: '  Thursday   club ', share: true })).body.id as string;
+  // Ann has been in it longest, even if the others join within the same millisecond.
+  api.db.raw.prepare('UPDATE club_members SET joined_at = joined_at - 1000 WHERE club_id = ?').run(club);
   const link = async () => (await a('POST', `/clubs/${club}/link`, {})).body.code as string;
   const catJoins = async (share = true) => c('POST', `/clubs/link/${await link()}/join`, { share });
   const suggest = async (title: string, extra: Partial<NewBook> = {}) => (await a('POST', `/clubs/${club}/books`, { book: { ...change({ title }).book, ...extra } })).body.id as string;
